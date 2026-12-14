@@ -6,8 +6,10 @@
 <title>보강 영상</title>
 <link rel="stylesheet" href="assets/style.css">
 <style>
-/* 유튜브 «일부 공개» 영상을 지정 학생에게만. 유튜브 약관대로 플레이어를 가리지 않고 유튜브 기본 조작 단추를 쓴다(이름 표시는 플레이어 아래 띠에).
-   플레이어는 작은 휴대폰에서도 높이 200px 이상(유튜브 최소 크기). */
+/* 유튜브 «일부 공개» 영상을 지정 학생에게만. 이름 표시는 플레이어 아래 띠에. 플레이어는 작은 휴대폰에서도 높이 200px 이상(유튜브 최소 크기).
+   스위치 = 아래 스크립트의 const COVER. false = 유튜브 약관대로 플레이어를 가리지 않고 유튜브 기본 조작 단추를 쓴다.
+   true = 덮개 방식(선생님 선택, 지금 켜 둠): 투명 덮개로 유튜브 제목·공유·로고·주소 링크·추천 영상을 가리고, 조작 단추는 플레이어 아래 자체 단추로.
+     유튜브 규정(플레이어 위에 요소를 올리거나 가리지 말 것)에 어긋나 언젠가 재생이 막힐 수 있고, 영상 번호는 여전히 브라우저로 오므로 주소를 완전히 숨기지는 못한다. */
 body{-webkit-user-select:none;user-select:none}
 .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:18px}
 .vcard{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:20px;display:flex;flex-direction:column;gap:12px;text-align:left;cursor:pointer;min-height:130px;transition:border-color .08s,transform .08s}
@@ -26,6 +28,28 @@ body{-webkit-user-select:none;user-select:none}
 .perr.on{display:block}
 .perr button{margin-top:8px}
 @media(max-width:640px){.player{margin-left:-6px;margin-right:-6px}}
+/* 덮개 방식(COVER = true)에서만 쓰는 모양 */
+.cover{position:absolute;inset:0;z-index:2;cursor:pointer;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
+.cover.paused{background:#000}
+.cover .big{width:80px;height:80px;border-radius:50%;background:#fff;display:none;align-items:center;justify-content:center}
+.cover.paused .big{display:flex}
+.cover .cmsg{position:absolute;bottom:18px;left:0;right:0;text-align:center;color:#fff;font-size:15px;font-weight:700;display:none;text-shadow:0 1px 3px #000}
+.cover.paused .cmsg,.cover.tapthru .cmsg{display:block}
+.cover.tapthru{pointer-events:none;background:transparent}
+.cover.tapthru .big{display:none}
+.ytpatch{position:absolute;left:0;right:0;background:#000;z-index:2;opacity:0;transition:opacity .5s;pointer-events:none}
+.ytpatch.top{top:0;height:20%}.ytpatch.bot{bottom:0;height:16%}
+.ytpatch.on{opacity:1;transition:none}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#111;color:#fff;flex-wrap:wrap}
+.bar button{height:38px;min-width:44px;padding:0 10px;background:#111;color:#fff;border:1px solid #555;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer}
+.bar button.on{background:var(--brand);border-color:var(--brand)}
+.bar .time{font-variant-numeric:tabular-nums;font-size:14px;min-width:110px}
+.bar input[type=range]{flex:1 1 160px;accent-color:var(--brand);height:28px}
+@media(max-width:640px){.bar .time{min-width:0}}
+.stage-wrap.fake-fs{position:fixed;inset:0;z-index:100;background:#000;display:flex;flex-direction:column;justify-content:center}
+.stage-wrap.fake-fs .stage{aspect-ratio:auto;flex:1}
+.stage-wrap:fullscreen{display:flex;flex-direction:column;background:#000}
+.stage-wrap:fullscreen .stage{aspect-ratio:auto;flex:1}
 </style>
 </head>
 <body>
@@ -40,9 +64,31 @@ body{-webkit-user-select:none;user-select:none}
   <div class="perr" id="qWarn" role="alert"></div>
   <div class="player" id="player">
     <div class="ptitle"><span id="ptitle"></span><button class="btn small" id="pclose" type="button">닫기</button></div>
-    <div class="stage"><div id="yt"></div></div>
-    <div class="wmline" id="wmline"></div>
-    <div class="perr" id="perr"></div>
+    <div class="stage-wrap" id="stageWrap">
+      <div class="stage">
+        <div id="yt"></div>
+        <div class="ytpatch top"></div><div class="ytpatch bot"></div>
+        <div class="cover paused" id="cover">
+          <div class="big"><svg width="30" height="30" viewBox="0 0 24 24"><path d="M8 5l12 7-12 7z" fill="#111"/></svg></div>
+          <div class="cmsg" id="coverMsg">누르면 재생</div>
+        </div>
+      </div>
+      <div class="wmline" id="wmline"></div>
+      <div class="perr" id="perr"></div>
+      <div class="bar" id="ctrlBar">
+        <button type="button" id="bPlay" aria-label="재생">▶</button>
+        <button type="button" id="bBack" aria-label="10초 뒤로">-10</button>
+        <button type="button" id="bFwd" aria-label="10초 앞으로">+10</button>
+        <input type="range" id="seek" min="0" max="1000" value="0" aria-label="재생 위치">
+        <span class="time" id="time">0:00 / 0:00</span>
+        <button type="button" class="spd on" data-r="1">1×</button>
+        <button type="button" class="spd" data-r="1.25">1.25×</button>
+        <button type="button" class="spd" data-r="1.5">1.5×</button>
+        <button type="button" class="spd" data-r="2">2×</button>
+        <button type="button" id="bMute">소리 끄기</button>
+        <button type="button" id="bFs" aria-label="전체 화면">전체 화면</button>
+      </div>
+    </div>
     <p class="sub" style="padding:10px 16px">유튜브에서 다른 사이트의 재생을 허용하지 않는다는 안내가 나오면 이 영상은 학원 홈페이지에서 재생할 수 없어요. 선생님께 영상 제목을 알려 주세요.</p>
   </div>
 
@@ -70,6 +116,10 @@ body{-webkit-user-select:none;user-select:none}
   setTitle('보강 영상');
   if (ctx.isAdmin) $('pageSub').textContent = '관리자 미리보기: 모든 영상이 보이고 시청 기록은 남지 않아요.';
   const uid = ctx.isAdmin ? 'admin' : ctx.me.id;
+  // 덮개 방식 스위치(선생님 선택 — 유튜브 메뉴·제목·주소 링크를 가림). 유튜브 기본 조작 단추로 되돌리려면 false 로.
+  //  config.js 에 두지 않는다(빠른 설치의 설정 검사가 정해진 항목만 받음)
+  const COVER = true;
+  if (!COVER) { ['cover', 'ctrlBar'].forEach(id => $(id).remove()); document.querySelectorAll('.ytpatch').forEach(x => x.remove()); }
   // 옛 판이 관리자 미리보기 때 남긴 기기 기록은 지운다(미리보기는 기록하지 않음)
   if (ctx.isAdmin) { try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && /^mk_[a-z0-9]+_admin_/.test(k)) localStorage.removeItem(k); } } catch (e) {} }
   const BROWSER_TIP = ' 카카오톡 안에서 열었다면 오른쪽 위 메뉴에서 «다른 브라우저로 열기»(사파리·크롬)로 열어 보세요. 학교·학원 와이파이에서 유튜브가 막혀 있을 수도 있어요.';
@@ -472,6 +522,7 @@ body{-webkit-user-select:none;user-select:none}
     const hold = x.hold = {}, play = x.play;
     const keepPosition = x.counted && !x.ended && yt && ytReady;
     pendingId = null;
+    exitFs();
     document.querySelector('.stage').style.display = 'none';
     if (keepPosition) yt.pauseVideo(); else if (yt && ytReady) yt.stopVideo();
     showErr('이 영상을 볼 수 있는지 다시 확인하고 있어요.');
@@ -491,6 +542,8 @@ body{-webkit-user-select:none;user-select:none}
     document.querySelector('.stage').style.display = '';
     if (ytFailed) { showErr('유튜브 플레이어를 불러오지 못했어요.' + BROWSER_TIP, true); return; }
     showErr('');
+    if (COVER) { clearTimeout(tapT); $('cover').classList.remove('tapthru'); }
+    setPaused(true, '누르면 재생');
     if (ytReady && yt) yt.cueVideoById(vid);
     else {
       pendingId = vid;
@@ -502,11 +555,13 @@ body{-webkit-user-select:none;user-select:none}
   window.onYouTubeIframeAPIReady = function(){
     yt = new YT.Player('yt', {
       host: 'https://www.youtube-nocookie.com',
-      playerVars: { controls: 1, fs: 1, rel: 0, iv_load_policy: 3, playsinline: 1, origin: location.origin },
+      playerVars: COVER ? { controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1, origin: location.origin }
+                        : { controls: 1, fs: 1, rel: 0, iv_load_policy: 3, playsinline: 1, origin: location.origin },
       events: {
         onReady: () => { ytReady = true; if (cur && S(cur).hold) return; showErr(''); if (pendingId) { yt.cueVideoById(pendingId); pendingId = null; } },
         onError: e => showErr([101, 150].includes(Number(e.data)) ? '이 영상은 학원 홈페이지에서 재생할 수 없어요. 선생님께 영상 제목을 알려 주세요.' : (YT_ERR[e.data] || '영상을 재생하지 못했어요.') + BROWSER_TIP + ' 그래도 안 되면 선생님께 말씀해 주세요.'),
         onStateChange: e => {
+          coverState(e.data);
           if (!cur) return;
           if (S(cur).hold) { if (e.data === YT.PlayerState.PLAYING) yt.pauseVideo(); return; }
           if (e.data !== YT.PlayerState.ENDED) S(cur).tail = null;
@@ -542,6 +597,93 @@ body{-webkit-user-select:none;user-select:none}
   const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
   s.onerror = () => { ytFailed = true; showErr('유튜브를 불러오지 못했어요.' + BROWSER_TIP, true); };
   document.head.appendChild(s);
+
+  // ── 덮개 방식(COVER = true) ──
+  //  투명 덮개가 플레이어를 눌러 유튜브로 넘어가는 길(제목·로고·공유·오른쪽 클릭)을 막고, 멈춤·끝 화면(추천 영상)은 검은 덮개로 가린다.
+  //  재생이 시작될 때마다 위·아래 띠를 5초 가린다(유튜브가 잠깐 띄우는 제목·채널 표시).
+  //  재생·탐색·속도·소리·전체 화면은 플레이어 아래 자체 단추로. 기록(재생 횟수·본 칸)은 유튜브 상태 알림으로 세므로 기본 방식과 같다
+  let logoTimer = null, tapT = null, seeking = false;
+  //  불러오는 중(BUFFERING)에는 유튜브가 제목·채널·링크 단추를 띄우므로 끝날 때까지 가리고, 재생이 이어진 뒤 5초 더 가린다
+  function coverLogo(loading){
+    if (!COVER) return;
+    const ps = document.querySelectorAll('.ytpatch'); ps.forEach(p => p.classList.add('on'));
+    clearTimeout(logoTimer);
+    if (!loading) logoTimer = setTimeout(() => ps.forEach(p => p.classList.remove('on')), 5000);
+  }
+  function setPaused(p, msg){
+    if (!COVER) return;
+    const c = $('cover');
+    c.classList.toggle('paused', p);
+    if (!p) { c.classList.remove('tapthru'); clearTimeout(tapT); }
+    if (msg) $('coverMsg').textContent = msg;
+    $('bPlay').textContent = p ? '▶' : '❚❚';
+    $('bPlay').setAttribute('aria-label', p ? '재생' : '멈춤');
+  }
+  function coverState(s){
+    if (!COVER) return;
+    const P = YT.PlayerState;
+    if (s === P.BUFFERING) coverLogo(true);
+    else if (s === P.PLAYING) { coverLogo(); setPaused(false); }
+    else if (s === P.ENDED) setPaused(true, '다 봤어요 · 누르면 처음부터');
+    else if (!$('cover').classList.contains('tapthru')) setPaused(true, '누르면 재생');
+  }
+  function toggle(){
+    if (!COVER || !yt || !ytReady || !cur || S(cur).hold) return;
+    const P = YT.PlayerState, s0 = yt.getPlayerState();
+    if (s0 === P.PLAYING || s0 === P.BUFFERING) { yt.pauseVideo(); return; }
+    coverLogo();
+    if (s0 === P.ENDED) yt.seekTo(0, true);
+    yt.playVideo();
+    // 휴대폰 등 일부 브라우저는 바깥 단추로 처음 재생을 시작하지 못한다 → 그때만 덮개를 잠깐 걷어 재생기를 직접 한 번 누르게 한다
+    const at = cur;
+    clearTimeout(tapT);
+    tapT = setTimeout(() => {
+      if (cur !== at || !yt || !ytReady || S(at).hold) return;
+      const s1 = yt.getPlayerState();
+      if (s1 === P.PLAYING || s1 === P.BUFFERING || s1 === P.PAUSED) return;
+      $('cover').classList.add('tapthru');
+      $('coverMsg').textContent = '영상 가운데의 재생 단추를 한 번 더 눌러 주세요';
+    }, 2500);
+  }
+  function exitFs(){
+    const w = $('stageWrap'); if (w) w.classList.remove('fake-fs');
+    if (document.fullscreenElement) { try { document.exitFullscreen().catch(() => {}); } catch (e) {} }
+  }
+  const fmtT = t => { t = Math.max(0, Math.floor(t || 0)); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s2 = String(t % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + s2 : m + ':' + s2; };
+  if (COVER) {
+    $('cover').onclick = toggle; $('bPlay').onclick = toggle;
+    const skip = n => { if (!yt || !ytReady || !cur || S(cur).hold) return; coverLogo(); yt.seekTo(Math.max(0, (Number(yt.getCurrentTime()) || 0) + n), true); };
+    $('bBack').onclick = () => skip(-10);
+    $('bFwd').onclick = () => skip(10);
+    $('seek').addEventListener('input', () => { seeking = true; const d = yt && ytReady ? Number(yt.getDuration()) || 0 : 0; $('time').textContent = fmtT($('seek').value / 1000 * d) + ' / ' + fmtT(d); });
+    $('seek').addEventListener('change', () => { seeking = false; if (!yt || !ytReady || !cur || S(cur).hold) return; const d = Number(yt.getDuration()) || 0; if (d) { coverLogo(); yt.seekTo($('seek').value / 1000 * d, true); } });
+    document.querySelectorAll('.spd').forEach(b => b.onclick = () => { if (yt && ytReady) yt.setPlaybackRate(+b.dataset.r); });
+    $('bMute').onclick = () => { if (!yt || !ytReady) return; if (yt.isMuted()) yt.unMute(); else yt.mute(); };
+    $('bFs').onclick = () => {
+      const w = $('stageWrap');
+      if (document.fullscreenElement || w.classList.contains('fake-fs')) { exitFs(); return; }
+      if (w.requestFullscreen) w.requestFullscreen().catch(() => w.classList.add('fake-fs'));
+      else w.classList.add('fake-fs');                  // 아이폰 등 — 화면 가득 채우기(이름 띠·단추도 함께)
+    };
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') $('stageWrap').classList.remove('fake-fs'); });
+    // 시간·위치·속도·소리 표시. 재생 중인데 시간이 멈춰 있으면(불러오기 멈춤 — 유튜브가 제목·링크를 띄움) 위·아래 띠를 계속 가린다
+    let lastT = -1, stalled = false;
+    setInterval(() => {
+      if (!yt || !ytReady || !yt.getDuration) return;
+      try {
+        const d = Number(yt.getDuration()) || 0, t = Number(yt.getCurrentTime()) || 0;
+        const s1 = yt.getPlayerState(), going = s1 === YT.PlayerState.PLAYING || s1 === YT.PlayerState.BUFFERING;
+        if (going && t === lastT) { if (!stalled) { stalled = true; coverLogo(true); } }
+        else if (stalled) { stalled = false; if (going) coverLogo(); }
+        lastT = t;
+        if (!seeking) $('seek').value = d ? Math.round(t / d * 1000) : 0;
+        $('time').textContent = fmtT(t) + ' / ' + fmtT(d);
+        const r = Number(yt.getPlaybackRate()) || 1;
+        document.querySelectorAll('.spd').forEach(x => x.classList.toggle('on', +x.dataset.r === r));
+        $('bMute').textContent = yt.isMuted() ? '소리 켜기' : '소리 끄기';
+      } catch (e) {}
+    }, 500);
+  }
 
   // 실제로 재생이 시작됐을 때만 «봤음» 기록(카드를 누르기만 한 것은 기록하지 않음). 못 적은 시작은 쌓아 두고 차례로 적는다
   async function flushStarts(id){
@@ -831,6 +973,7 @@ body{-webkit-user-select:none;user-select:none}
     if (!id || cur !== id) return;
     pendingId = null; curYt = null;
     if (yt && ytReady) yt.stopVideo();
+    exitFs();
     $('player').classList.remove('show'); cur = null; warnQ(false);
     alert('이 영상은 이제 볼 수 없어요(선생님이 닫았거나 마감이 지났어요).');
     loadList();
@@ -853,6 +996,7 @@ body{-webkit-user-select:none;user-select:none}
     cur = null; curYt = null; pendingId = null; openingId = null;
     refillQ();
     if (yt && ytReady) yt.pauseVideo();
+    exitFs();
     $('player').classList.remove('show');
     if (id) { await sendPct(id, true); if (S(id).startQ.length || S(id).unsent || S(id).finishes.length) scheduleRetry(id); }   // 못 보낸 것은 닫은 뒤에도 다시 보낸다
     if (seq !== openSeq) return;                         // 그 사이 다른 영상을 열었다
