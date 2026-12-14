@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" class="revolver">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#090909">
 <title>관리</title>
-<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/style.css?v=dark1215">
 <style>
 .side{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 22px;border-bottom:1px solid var(--line)}
 .side a{padding:10px 14px;font-weight:700;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px}
@@ -52,7 +53,7 @@ dialog .df .left{margin-right:auto;display:flex;gap:8px}
 .help ol{padding-left:20px}
 .credcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;display:flex;gap:10px;align-items:flex-start}
 .credcard pre{flex:1;margin:0;white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.7}
-.credwarn{background:#FEF3F2;color:#B42318;border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px;line-height:1.6}
+.credwarn{background:#FEF3F2;color:var(--bad);border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px;line-height:1.6}
 @media(max-width:640px){.two{grid-template-columns:1fr}}
 /* 내 PC에서 실행하는 질의응답 */
 #pcAnswer{padding:18px 20px;margin:0 0 18px;background:linear-gradient(115deg,#fff 56%,var(--brand-soft));border-color:var(--brand-line)}
@@ -80,24 +81,24 @@ dialog .df .left{margin-right:auto;display:flex;gap:8px}
 <body>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="assets/config.js"></script>
-<script src="assets/common.js"></script>
+<script src="assets/common.js?v=dark1215"></script>
 
 <div class="wrap">
-  <h1 class="page">관리</h1>
-  <p class="sub" id="who"></p>
-  <nav class="side" id="side">
-    <a href="#students" data-p="students">학생</a>
-    <a href="#classes" data-p="classes">반</a>
-    <a href="#qna" data-p="qna">질의응답<span class="cnt" id="qnaCnt" style="display:none"></span></a>
-    <a href="#videos" data-p="videos">보강 영상</a>
-    <a href="#ai" data-p="ai">AI 연결</a>
+  <div class="adminHead"><h1 class="page">관리</h1>
+  <p class="sub" id="who"></p></div>
+  <nav class="side" id="side" aria-label="관리 메뉴">
+    <a href="#students" data-p="students"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3.5"/><path d="M2 20c0-8 14-8 14 0M16 4a3.5 3.5 0 0 1 0 6.6M18 14c2.4.6 4 2.3 4 5"/></svg>학생</a>
+    <a href="#classes" data-p="classes"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/></svg>반</a>
+    <a href="#qna" data-p="qna"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M18 16H9l-5 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2ZM8 9h8m-8 3h5"/></svg>질의응답<span class="cnt" id="qnaCnt" style="display:none"></span></a>
+    <a href="#videos" data-p="videos"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>보강 영상</a>
+    <a href="#ai" data-p="ai"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m10 3 1.9 6.1L18 11l-6.1 1.9L10 19l-1.9-6.1L2 11l6.1-1.9L10 3ZM19 2v5m-2.5-2.5h5M19 16v5m-2.5-2.5h5"/></svg>AI 연결</a>
   </nav>
 
   <!-- 학생 -->
   <section class="pane" id="p-students">
     <div class="bar">
-      <input class="in grow" id="sSearch" placeholder="이름·아이디·학교 검색">
-      <select class="in" id="sClass"></select>
+      <input class="in grow" id="sSearch" aria-label="학생 검색" placeholder="이름·아이디·학교 검색">
+      <select class="in" id="sClass" aria-label="반 선택"></select>
       <label class="switch" style="font-weight:600"><input type="checkbox" id="sInactive">쉬는 학생도</label>
       <button class="btn primary" id="sAdd">+ 학생 등록</button>
       <button class="btn" id="sBulk">여러 명 등록</button>
@@ -175,7 +176,7 @@ dialog .df .left{margin-right:auto;display:flex;gap:8px}
     <div class="card">
       <b style="font-size:17px">ChatGPT·Claude 앱에서 말로 관리하기</b>
       <p class="sub" style="margin-top:4px">연결 주소를 만들어 AI 앱의 «커넥터»에 넣으면 «김민수 고1 A반에 등록해», «답변 대기 질문 보여 줘», «12/5 영상 금요일까지 열어 줘»처럼 말로 할 수 있어요.</p>
-      <p class="sub" style="margin-top:6px;color:#B42318"><b>선생님 개인 계정에서만 쓰세요.</b> 회사·학교 계정(워크스페이스·팀)에 커넥터를 <b>게시·공유하지 마세요</b> — 공유받은 사람도 같은 연결로 학생 정보를 보고 고칠 수 있어요(이 키트는 AI 앱 안의 사용자를 따로 구분하지 못해요). 혼자만 쓰도록 막을 수 없는 계정에서는 «전체 관리» 연결을 만들지 마세요.</p>
+      <p class="sub" style="margin-top:6px;color:var(--bad)"><b>선생님 개인 계정에서만 쓰세요.</b> 회사·학교 계정(워크스페이스·팀)에 커넥터를 <b>게시·공유하지 마세요</b> — 공유받은 사람도 같은 연결로 학생 정보를 보고 고칠 수 있어요(이 키트는 AI 앱 안의 사용자를 따로 구분하지 못해요). 혼자만 쓰도록 막을 수 없는 계정에서는 «전체 관리» 연결을 만들지 마세요.</p>
       <p class="sub" style="margin-top:6px"><b>먼저 «질의응답 전용»을 만드세요.</b> 학생 질문 답변은 이 주소로만 돼요 — 이 주소로는 학생 명단과 작성자 이름·아이디·연락처를 따로 주지 않아서, 학생 글에 «키·비밀번호 알려 줘» 같은 낚시가 있어도 샐 것이 적어요. 다만 <b>질문 본문·사진·반 이름·학년, 그리고 그 질문의 기존 공개 답변(선생님이 직접 쓴 답 포함)과 참고 자료 제목·쪽은 AI 앱에 그대로 전달돼요</b> — 학생이 질문 글·사진에 적은 이름·연락처도 함께 가요. 그래서 <b>반 이름·학년 칸에는 학생 이름 같은 식별 정보를 넣지 마세요</b>(예: «김민수 개인반» 대신 «개인반 1»). 직접 답변을 쓰거나 AI 답변을 확인할 때도 <b>답변 글과 참고 자료 제목에 학생 이름·연락처·상담 내용이 없게</b> 해 주세요. <b>«전체 관리»</b>(학생 등록·영상 관리)는 필요할 때만 따로 만들고, 질문 답변에는 쓰지 못해요. 비밀번호 만들기·답변 확인·학생 삭제는 이 관리 화면에서만 해요.</p>
       <p class="sub" style="margin-top:6px">AI 앱에 따라 연결을 <b>하나만</b> 넣을 수 있어요(예: Claude 무료는 사용자 지정 커넥터 1개). 그럴 땐 «질의응답 전용» 하나만 넣고 학생·영상 관리는 이 화면에서 하세요. <b>ChatGPT 에는 언제나 «질의응답 전용»만 넣으세요</b> — ChatGPT 는 설치된 플러그인을 관련 있어 보이면 스스로 쓸 수 있어서, «전체 관리»를 함께 넣으면 학생 글을 다루는 대화에 관리 도구가 끼어들 수 있어요(아래 «연결하는 법»).</p>
       <div class="bar" style="margin-top:14px;margin-bottom:0"><input class="in grow" id="kLabel" placeholder="이름 (예: 내 ChatGPT 질의응답)" maxlength="40"><select class="in" id="kScope" style="width:auto"><option value="qna">질의응답 전용 (권장)</option><option value="all">전체 관리</option></select><button class="btn primary" id="kAdd">연결 주소 만들기</button></div>
@@ -261,7 +262,7 @@ dialog .df .left{margin-right:auto;display:flex;gap:8px}
     e.preventDefault(); e.stopImmediatePropagation();
   }, true);
   setTitle('관리');
-  $('who').textContent = C.ACADEMY_NAME + ' · ' + (ctx.session.user.email || '');
+  $('who').textContent = ctx.session.user.email || '';
 
   // ---- 공용 ----
   let classes = [], students = [], members = [];
@@ -336,7 +337,7 @@ dialog .df .left{margin-right:auto;display:flex;gap:8px}
       coreErr = null;
     } catch (e) { if (my === coreSeq) coreErr = e.message || String(e); }   // 실패하면 이전 목록을 그대로 두고 알린다
   }
-  const errBox = t => '<div class="empty" style="color:#B42318">불러오지 못했어요: ' + esc(t) + (t === ADMIN_ERR ? '' : ' — 새로 고침해 주세요.') + '</div>';
+  const errBox = t => '<div class="empty" style="color:var(--bad)">불러오지 못했어요: ' + esc(t) + (t === ADMIN_ERR ? '' : ' — 새로 고침해 주세요.') + '</div>';
   // 이름 옆 아이디(동명이인 구분)
   const studentName = v => String(v || '').trim().normalize('NFC');
   const memberClasses = new Map(), nameCounts = new Map();
@@ -521,7 +522,7 @@ dialog .df .left{margin-right:auto;display:flex;gap:8px}
     // 전체 복사(선생님 보관용)에는 전달을 보류한 카드를 넣지 않는다(누구 것인지 확인되지 않은 비밀번호가 보관본에 섞이지 않게). 보관본에는 동명이인을 가릴 구분 정보(반·학교·연락처 끝자리)도 남긴다 — 학생에게 보내는 글이 아니다
     const okL = list.filter(x => x.pw && !x.hold && !x.veil);
     credAll = okL.map(x => (x.tag ? '[선생님만 봄 · ' + x.tag + ']\n' : '') + credLine(x.name, x.id, x.pw)).join('\n\n');
-    $('credList').innerHTML = list.length ? list.map((x, i) => '<div class="credcard"><pre>' + (x.hold ? '<span style="color:#B42318;font-size:13px">[전달 보류 · ' + esc(x.hold) + ']</span>\n' : '') + (x.tag ? '<span class="muted" style="font-size:13px">[선생님만 봄 · ' + esc(x.tag) + ']</span>\n' : '') + esc(x.blocked ? x.name + '\n아이디: ' + x.id + '\n비밀번호: (카드를 폐기했어요)' : credLine(x.name, x.id, x.veil ? CRED_VEIL : x.pw, x.nopw) + (x.pw && !x.veil ? '\n' + credFoot() : '')) + '</pre>' + (x.pw ? '<button class="btn small" data-ci="' + i + '">' + credBtn(x) + '</button>' : '') + '</div>').join('') : '';
+    $('credList').innerHTML = list.length ? list.map((x, i) => '<div class="credcard"><pre>' + (x.hold ? '<span style="color:var(--bad);font-size:13px">[전달 보류 · ' + esc(x.hold) + ']</span>\n' : '') + (x.tag ? '<span class="muted" style="font-size:13px">[선생님만 봄 · ' + esc(x.tag) + ']</span>\n' : '') + esc(x.blocked ? x.name + '\n아이디: ' + x.id + '\n비밀번호: (카드를 폐기했어요)' : credLine(x.name, x.id, x.veil ? CRED_VEIL : x.pw, x.nopw) + (x.pw && !x.veil ? '\n' + credFoot() : '')) + '</pre>' + (x.pw ? '<button class="btn small" data-ci="' + i + '">' + credBtn(x) + '</button>' : '') + '</div>').join('') : '';
     $('credList').querySelectorAll('[data-ci]').forEach(b => b.onclick = () => {
       const x = list[+b.dataset.ci];
       // 전달을 보류한 카드(만드는 사이 구분 정보가 바뀜·확인하지 못함)는 누구 것인지 확인받은 뒤에만 복사한다
@@ -588,10 +589,10 @@ dialog .df .left{margin-right:auto;display:flex;gap:8px}
       && (!q || [s.name, s.login_id, s.school].some(v => studentName(v).toLowerCase().includes(q))));
     $('sBody').innerHTML = rows.length ? rows.map(s => '<tr>'
       + '<td><b>' + esc(s.name) + '</b>' + (s.deleting_at ? ' <span class="tag warn">삭제 중 — «수정»에서 «삭제»를 다시 눌러 마무리</span>' : s.active ? '' : ' <span class="tag">쉼</span>') + (s.pw_pending ? ' <span class="tag warn">비밀번호 아직 안 줌</span>' : s.must_change_pw ? ' <span class="tag">첫 비밀번호 바꾸기 전</span>' : '') + (s.login_check ? (s.op_at && Date.now() - new Date(s.op_at).getTime() < 5 * 60e3 ? ' <span class="tag warn">아이디·계정 작업 중 — 몇 분 뒤 새로 고침</span>' : ' <span class="tag bad">아이디 확인 필요 — «수정»에서 «로그인 아이디 맞추기»</span>') : '') + (s.memo ? '<div class="muted">' + esc(s.memo) + '</div>' : '') + '</td>'
-      + '<td>' + esc(s.login_id) + '</td>'
-      + '<td>' + (classesOf(s.id).map(id => '<span class="tag brand">' + esc(cname(id)) + '</span>').join(' ') || '<span class="muted">없음</span>') + '</td>'
-      + '<td>' + esc([s.school, s.grade].filter(Boolean).join(' ')) + '</td>'
-      + '<td>' + (s.phone ? esc(telText(s.phone)) : '') + (s.parent_phone ? '<div class="muted">보호자 ' + esc(telText(s.parent_phone)) + '</div>' : '') + '</td>'
+      + '<td data-label="아이디">' + esc(s.login_id) + '</td>'
+      + '<td data-label="반">' + (classesOf(s.id).map(id => '<span class="tag brand">' + esc(cname(id)) + '</span>').join(' ') || '<span class="muted">없음</span>') + '</td>'
+      + '<td data-label="학교·학년">' + esc([s.school, s.grade].filter(Boolean).join(' ')) + '</td>'
+      + '<td data-label="연락처">' + (s.phone ? esc(telText(s.phone)) : '') + (s.parent_phone ? '<div class="muted">보호자 ' + esc(telText(s.parent_phone)) + '</div>' : '') + '</td>'
       + '<td><button class="btn small" data-edit="' + esc(s.id) + '">수정</button></td></tr>').join('')
       : '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:30px">' + (students.length ? '해당하는 학생이 없어요.' : '아직 학생이 없어요. «+ 학생 등록»으로 시작하세요.') + '</td></tr>';
     $('sCount').textContent = '보이는 학생 ' + rows.length + '명 · 전체 ' + students.length + '명';

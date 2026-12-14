@@ -323,7 +323,7 @@
     if (gone || !owner.uid || owner.uid === '?' || storedUid() !== owner.uid || storedSid() !== owner.sid || logoutMark() !== owner.mark) { leaveNow(); throw new Error('switched'); }
     // 로그인은 된 상태일 수 있다 — 공용 컴퓨터에서 그대로 두고 가지 않게 «로그아웃»도 함께 둔다
     document.body.innerHTML = '<div style="max-width:420px;margin:80px auto;padding:24px;text-align:center;font-family:sans-serif">'
-      + '<p style="font-size:17px;font-weight:700">연결이 잠깐 끊겼어요.</p><p style="color:#666">인터넷 연결을 확인하고 다시 열어 주세요. 로그인은 된 채예요 — 그만 쓰려면 «로그아웃»을 눌러 주세요.</p>'
+      + '<p style="font-size:17px;font-weight:700">연결이 잠깐 끊겼어요.</p><p style="color:var(--muted,#aca9a5)">인터넷 연결을 확인하고 다시 열어 주세요. 로그인은 된 채예요 — 그만 쓰려면 «로그아웃»을 눌러 주세요.</p>'
       + '<button id="nfRe" style="margin-top:12px;padding:10px 18px;font-size:15px">다시 열기</button> <button id="nfOut" style="margin-top:12px;padding:10px 18px;font-size:15px">로그아웃</button></div>';
     document.getElementById('nfRe').onclick = () => location.reload();
     document.getElementById('nfOut').onclick = () => logoutFor(owner);
@@ -525,7 +525,7 @@
   // 머리글(로고 + 오른쪽 버튼들)
   function header(rightHtml) {
     const h = document.createElement('header'); h.className = 'top';
-    h.innerHTML = '<a class="logo" href="index.html">' + esc(C.ACADEMY_NAME) + '</a><nav>' + (rightHtml || '') + '</nav>';
+    h.innerHTML = '<a class="logo" href="index.html"><svg aria-hidden="true" viewBox="0 0 36 40" fill="none" stroke="currentColor"><circle cx="18" cy="20" r="14.5" opacity=".55"/><path d="M18 0 Q19 18 36 20 Q19 22 18 40 Q17 22 0 20 Q17 18 18 0" fill="currentColor" stroke="none"/><path d="M8 10 28 30M8 30 28 10" opacity=".85"/></svg><em>You&#39;re</em> Team Revolver</a><nav>' + (rightHtml || '') + '</nav>';
     h.querySelector('.logo').href = accountHome;
     document.body.prepend(h);
     return h;

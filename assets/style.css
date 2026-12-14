@@ -93,3 +93,136 @@ table.t tr:hover td{background:#FAFBFD}
 dialog:not([open]){display:none}
 dialog[open]{margin:auto}            /* 전체 margin:0 초기화 때문에 가운데 정렬이 풀리지 않게 */
 dialog.dlg-fallback{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:200;box-shadow:0 0 0 100vmax rgba(0,0,0,.4);background:#fff;max-height:92vh;overflow:auto}
+
+/* Team Revolver — signed-in pages */
+html.revolver{color-scheme:dark;background:#090909}
+.revolver body{
+ --bg:#090909;--card:#151515;--line:#323130;--ink:#f5f2ec;--muted:#aca9a5;
+ --brand:#e7c995;--brand-soft:#2c251b;--brand-line:#675436;
+ --ok:#92dbae;--ok-soft:#132a20;--warn:#ffca82;--warn-soft:#362819;--bad:#ffa098;--bad-soft:#381d1d;
+ --panel:#1d1d1d;--r:15px;accent-color:var(--brand);
+ background:radial-gradient(ellipse 870px 390px at 32% -40px,#392c1e88,transparent 86%),
+ radial-gradient(ellipse 780px 420px at 82% 170px,#211d192f,transparent 85%),var(--bg);
+ letter-spacing:-.014em
+}
+.revolver ::selection{background:#765c38;color:white}
+.revolver .top{background:#090909ef;border-color:#ffffff16;backdrop-filter:blur(18px);padding:0 max(4vw,24px);min-height:76px;gap:18px}
+.revolver .logo{display:flex;align-items:center;gap:.22em;white-space:nowrap;color:#fff9ee;font:normal 26px/1.16 'Bodoni MT',Georgia,'Times New Roman',serif;letter-spacing:-.03em}
+.revolver .logo em{font-family:Garamond,Georgia,serif;font-size:.94em;color:var(--brand);font-weight:400}
+.revolver .logo svg{width:31px;height:34px;margin-right:6px;color:#ebcb95;filter:drop-shadow(0 0 8px #e8bd7155)}
+.revolver .top nav{gap:8px}
+.revolver .top nav .btn{min-height:38px;font-size:14px;letter-spacing:-.015em;background:transparent;color:#d6d3ce;border-color:transparent;font-weight:500;padding:6px 12px}
+.revolver .top nav a:hover{color:var(--brand);background:#ffffff08}
+.revolver .top #hOut{border-color:#ffffff28;margin-left:8px;padding-inline:16px}
+.revolver .top #hOut:hover{color:var(--brand);border-color:var(--brand-line)}
+.revolver .wrap{padding-top:44px}
+.revolver .wrap:not(.narrow){max-width:1160px;padding-inline:32px}
+.revolver h1.page,.revolver .hello h1{font-size:32px;letter-spacing:-.045em;line-height:1.3;font-weight:700}
+.revolver .btn,.revolver .tab{background:var(--panel);border-color:#3a3938;color:var(--ink);transition:background .16s,color .16s,border-color .16s}
+.revolver .btn:hover,.revolver .tab:hover{background:#272520;color:var(--brand);border-color:var(--brand-line)}
+.revolver .btn.primary,.revolver .tab.on,.revolver .bar button.on{background:linear-gradient(112deg,#e7cda4,#f8e7c8 56%,#e6c99c);border-color:transparent;color:#241b0f;font-weight:700}
+.revolver .btn.danger{color:var(--bad);border-color:#743d38}
+.revolver .btn.danger:hover{background:var(--bad-soft)}
+.revolver :is(.in,textarea.in,select.in){background:#141414;border-color:#383736;min-width:0;color:var(--ink)}
+.revolver :is(.in,textarea.in,select.in):focus{border-color:var(--brand);outline:3px solid #deb37123}
+.revolver ::placeholder{color:#989590;opacity:1}
+.revolver :is(a,button,summary,input):focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+.revolver .empty{background:#121212;border-color:#393836}
+.revolver .tag:not(.brand,.ok,.warn,.bad){background:#302f2d;color:#cdc9c1}
+.revolver :is(.card,.vrow,.mcard,.vcard,.player,.help,.q,.tablewrap,dialog,.dlg-fallback){background:var(--card);box-shadow:0 10px 32px #0002,inset 0 1px #ffffff04}
+.revolver dialog{color:var(--ink);border:1px solid #45423d;box-shadow:0 20px 110px #000b}
+.revolver dialog::backdrop{background:#000b;backdrop-filter:blur(5px)}
+.revolver dialog :is(.dh,.df){background:#1b1a19}
+.revolver dialog .in{background:#0e0e0e}
+.revolver .ans .src{border-color:var(--brand-line)}
+.revolver .ans.declined{background:var(--panel)}
+.revolver .hello{background:linear-gradient(108deg,#27201988,#10101033);border-bottom:1px solid var(--line);color:var(--ink)}
+.revolver .write{top:96px}
+.revolver .pic button{color:#191611}
+.revolver .mcard .ic{color:var(--brand)}
+.revolver :is(.credwarn,.perr){background:var(--bad-soft);color:var(--bad)}
+.revolver .adminHead{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:4px 0 19px}
+.revolver .adminHead h1{margin:0;display:flex;gap:15px;align-items:center}
+.revolver .adminHead h1:after{content:"ADMIN";font:500 11px/1.2 Georgia,serif;letter-spacing:.24em;color:var(--brand);border-left:1px solid #856d4966;padding:1px 0 1px 15px;margin-top:4px}
+.revolver #who{display:flex;align-items:center;gap:9px;font-size:14px;letter-spacing:0;overflow-wrap:anywhere}
+.revolver #who:before{content:'';width:17px;height:17px;flex:none;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c2b69e' stroke-width='1.6'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Ccircle cx='12' cy='9' r='3.25'/%3E%3Cpath d='M5 19a7.4 7.4 0 0 1 14 0'/%3E%3C/svg%3E")}
+.revolver .side{gap:clamp(12px,2.2vw,34px);margin:0 0 28px;border-color:#ffffff22}
+.revolver .side a{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:14px 6px;position:relative;font-size:16px;font-weight:500;border-width:2px;color:#aaa8a4;white-space:nowrap}
+.revolver .side a svg{width:18px;height:18px}
+.revolver .side a:hover{color:#eee6dc}
+.revolver .side a.on{color:var(--brand);border-color:var(--brand);font-weight:700}
+.revolver .side .cnt{color:#250e0e}
+.revolver .pane>.bar{gap:10px;margin-bottom:18px}
+.revolver .pane>.bar :is(.btn,.in){min-height:44px;font-size:15px;border-radius:10px}
+.revolver .pane>.bar .grow{min-width:180px}
+.revolver .pane>.bar select{padding-inline:14px;min-width:106px;max-width:220px}
+.revolver #sSearch{padding-left:43px;background: #141414 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23aaa59d' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='7'/%3E%3Cpath d='m16 16 5 5'/%3E%3C/svg%3E") left 14px center / 19px no-repeat}
+.revolver .switch{color:#d1ccc4;margin:0 10px;white-space:nowrap}
+.revolver .switch input{background:#484743}
+.revolver .switch input:after{background:#f0ece5}
+.revolver .switch input:checked{background:#a88b5c}
+.revolver table.t{background:var(--card);font-size:15px;font-variant-numeric:tabular-nums}
+.revolver table.t :is(th,td){padding:16px 20px;line-height:1.55;overflow-wrap:anywhere}
+.revolver table.t th{background:#1e1d1b;color:#c7c2b9;font-size:13px;font-weight:600;padding-block:13px;white-space:nowrap}
+.revolver table.t tr:hover td{background:#1e1c19}
+.revolver table.t tr:last-child td{border-bottom:none}
+.revolver #sBody td:last-child{text-align:right}
+.revolver #sBody td:first-child b{font-weight:600}
+.revolver #sBody .btn{padding-inline:16px}
+.revolver #sCount{font-size:14px;margin-top:16px!important}
+.revolver #pcAnswer{background:linear-gradient(112deg,#171716 50%,#272116)}
+.revolver #pcAnswer #pcHour[aria-checked="true"]{border-color:#365942;background:var(--ok-soft)}
+.revolver #pcAnswer #pcHour[aria-checked="true"] .pcSwitch{background:#33734b}
+.revolver #pcAnswer .pcSwitch{background:#565454}
+@media(max-width:900px){
+ .revolver .pane>.bar .grow{flex-basis:60%}
+ .revolver .pane>.bar select{flex:1}
+ .revolver .switch{margin-left:0}
+ .revolver table.t :is(th,td){padding:13px 14px}
+ .revolver .top{padding-inline:18px;gap:8px}
+ .revolver .top nav{gap:2px}
+ .revolver .top nav .btn{padding-inline:7px;font-size:13px}
+ .revolver .wrap:not(.narrow){padding-inline:20px}
+}
+@media(max-width:820px){.revolver .write{position:static}}
+@media(max-width:740px){
+ .revolver .top{min-height:64px;padding:13px 15px;flex-wrap:wrap}
+ .revolver .logo{font-size:22px}
+ .revolver .logo svg{width:25px;height:27px;margin-right:2px}
+ .revolver .top nav:has(a){justify-content:space-between;gap:6px}
+ .revolver .top nav .btn{min-height:36px;padding-inline:4px;font-size:clamp(12px,3.35vw,14px)}
+ .revolver .top #hOut{margin-left:0;padding-inline:10px}
+ .revolver .wrap,.revolver .wrap:not(.narrow){padding:26px 16px 64px}
+ .revolver h1.page,.revolver .hello h1{font-size:26px}
+ .revolver .adminHead{gap:8px;margin:0 0 12px}
+ .revolver .adminHead h1:after{display:none}
+ .revolver #who{font-size:12.5px;gap:5px}
+ .revolver .side{margin-bottom:20px;gap:0;justify-content:space-between}
+ .revolver .side a{padding:12px 1px;gap:0;font-size:clamp(12px,3.7vw,15px)}
+ .revolver .side a svg{display:none}
+ .revolver .pane>.bar{gap:8px}
+ .revolver .pane>.bar :is(.btn,.in){font-size:14px;padding-inline:10px}
+ .revolver .pane>.bar .in{font-size:16px}
+ .revolver #p-students>.bar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .revolver #p-students #sSearch,.revolver #p-students #sIssue{grid-column:1/-1;min-width:0}
+ .revolver #p-students #sClass,.revolver #p-qna #qClass{max-width:100%;width:100%}
+ .revolver #p-students .switch{justify-content:center;min-height:44px}
+ .revolver #p-qna #qClass{flex-basis:100%}
+ .revolver .switch{margin:0;font-size:13px;gap:6px}
+ .revolver #p-students .bar .btn{flex:auto;padding-inline:6px}
+ .revolver #p-students .tablewrap{border:0;background:none;box-shadow:none}
+ .revolver #p-students table,.revolver #sBody{display:block;background:none}
+ .revolver #p-students thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .revolver #sBody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 12px;padding:16px;border:1px solid var(--line);border-radius:13px;background:var(--card);margin-bottom:10px}
+ .revolver #sBody td{display:block;grid-column:1;border:none;background:none!important;padding:0;font-size:14px}
+ .revolver #sBody td:empty{display:none}
+ .revolver #sBody td:first-child b{font-size:17px}
+ .revolver #sBody td:nth-child(n+2):nth-child(-n+5)::before{content:attr(data-label);display:inline-block;min-width:66px;color:var(--muted);font-size:12px}
+ .revolver #sBody td:nth-child(6){grid-column:2;grid-row:1/3}
+ .revolver #sBody td[colspan]{grid-column:1/-1}
+}
+@media(max-width:600px){
+ .revolver .top:has(nav a){position:relative;justify-content:center}
+ .revolver .top nav:has(a){width:100%}
+}
+@media(max-width:360px){.revolver .top nav .btn{font-size:11.5px}.revolver .wrap:not(.narrow){padding-inline:12px}}
