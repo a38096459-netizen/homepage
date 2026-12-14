@@ -4,7 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="format-detection" content="telephone=no">
-<title>학원 소개</title>
+<title>Team Revolver</title>
+<style>html.opening{background:#030303}html.opening body{display:none}</style>
+<script>
+if (!new URLSearchParams(location.search).has('intro') && !['#s-teacher','#s-classes','#s-features','#contact'].includes(location.hash)) {
+  document.documentElement.classList.add('opening');
+  location.replace('login.html');
+}
+</script>
 <link rel="stylesheet" href="assets/style.css">
 <style>
 /* 소개 페이지 — 내용은 assets/config.js 의 INTRO 에서 바꾼다 */

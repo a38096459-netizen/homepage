@@ -72,6 +72,13 @@
     $('hOut').onclick = () => logoutFor(owner);
     if ($('outBtn')) $('outBtn').onclick = $('hOut').onclick;
   }
+  // 권한 확인 중 서버가 액세스 토큰을 거절하면 같은 로그인에 한해 한 번 갱신한다.
+  function authRejected(r) {
+    const err = r.error || {};
+    return r.status === 401 || err.status === 401 || ['PGRST301','PGRST303'].includes(err.code)
+      || /^(?:jwt expired|invalid jwt|not authenticated)\b/i.test(err.message || '');
+  }
+  let accountHome = 'index.html';
   // 로그인 확인. want = 'student' | 'admin' | 'any'. 맞지 않으면 login.html 로.
   async function requireLogin(want, onSessionChange) {
     if (!sb) { location.replace('login.html'); throw new Error('not set up'); }
@@ -91,18 +98,43 @@
     if (!data.session) { dropPending(); location.replace('login.html'); throw new Error('no session'); }   // 로그인이 없으면 이 탭에 남은 질문 원문부터 지운다
     const uid0 = data.session.user.id;
     if (uid0 !== mine.uid || sidOf(data.session.access_token) !== mine.sid) { leaveNow(); throw new Error('switched'); }
-    const pc = pinned(data.session.access_token);
+    let pc = pinned(data.session.access_token);
     // 이 화면이 처음 읽은 «그» 로그인일 때만(같은 학생이 새로 로그인한 세션도 건드리지 않게 세션 번호까지 본다) 이 기기 로그인을 지운다
     const dropMine = () => dropIfMine();
     // 로그아웃한 로그인(다른 탭이 서버 응답 전에 다시 저장했을 수 있음)이면 들이지 않는다
     if (loggedOutSession(data.session)) { dropPending(); await dropMine(); location.replace('login.html'); throw new Error('logged out'); }
     dropPending(uid0);                                       // 지금 로그인한 사람 것이 아닌 «올리다 만 질문» 원문은 지운다(다른 탭에서 계정이 바뀐 뒤 이 화면으로 바로 온 경우)
-    const a = await check(signal => pc.rpc('is_admin').abortSignal(signal));
-    if (a.error) netFail(a.error);
+    let refreshed = false;
+    const read = async query => {
+      const result = await check(signal => query(pc, signal));
+      if (!result.error || !authRejected(result) || refreshed) return result;
+      refreshed = true;
+      // 다른 탭에서 이미 갱신했다면 최신 세션으로 재시도한다.
+      const latest = await check(() => sb.auth.getSession());
+      if (!latest.data?.session || latest.error) netFail();
+      const fresh = latest.data.session.access_token === data.session.access_token
+        ? await check(() => sb.auth.refreshSession()) : latest;
+      const session = fresh.data?.session;
+      if (fresh.error || !session) {
+        const err = fresh.error || {};
+        if (err.status === 401 || (err.status === 400 && /^(?:invalid refresh token|refresh token (?:not found|expired))\b/i.test(err.message || '')) || ['refresh_token_not_found','refresh_token_already_used','session_not_found','session_expired'].includes(err.code)) {
+          netFail({ status: 401 });
+        }
+        netFail();
+      }
+      if (!mine.sid || session.user?.id !== uid0 || sidOf(session.access_token) !== mine.sid || loggedOutSession(session)) {
+        leaveNow(); throw new Error('switched');
+      }
+      data.session = session;
+      pc = pinned(session.access_token);
+      return check(signal => query(pc, signal));
+    };
+    const a = await read((client, signal) => client.rpc('is_admin').abortSignal(signal));
+    if (a.error || typeof a.data !== 'boolean') netFail(a);
     const isAdmin = !!a.data;
     let me = null;
     if (!isAdmin) {
-      const r = await check(signal => pc.rpc('my_profile').abortSignal(signal).maybeSingle());     // 이름·아이디·연락처 끝 4자리만(메모·보호자 연락처는 학생에게 안 옴)
+      const r = await read((client, signal) => client.rpc('my_profile').abortSignal(signal).maybeSingle());     // 이름·아이디·연락처 끝 4자리만(메모·보호자 연락처는 학생에게 안 옴)
       if (r.error && r.error.details === 'pw_pending') {
         dropPending(); clearLoginId(); await dropMine();
         const same = !gone && logoutMark() === mine.mark && (!storedUid() || (storedUid() === mine.uid && storedSid() === mine.sid));
@@ -112,13 +144,13 @@
         location.replace(same ? 'login.html?msg=pw_pending' : 'login.html');
         throw new Error('pw_pending');
       }
-      if (r.error) netFail(r.error);
+      if (r.error) netFail(r);
       me = r.data;
       // 쉬는 학생·등록 안 된 계정: 이 기기에서만 로그아웃(다른 기기 세션은 건드리지 않음)
       // 비밀번호를 새로 받아 예전 로그인이 끝난 경우는 «다시 로그인»으로 안내한다
       if (!me) {
-        const k = await check(signal => pc.rpc('kit_session_ok').abortSignal(signal));
-        if (k.error) netFail(k.error);
+        const k = await read((client, signal) => client.rpc('kit_session_ok').abortSignal(signal));
+        if (k.error) netFail(k);
         const gone = k.data === false;
         dropPending(); await dropMine(); location.replace('login.html?msg=' + (gone ? 'again' : 'inactive')); throw new Error('inactive');
       }
@@ -126,7 +158,10 @@
     if (want === 'admin' && !isAdmin) { location.replace('home.html'); throw new Error('not admin'); }
     // 선생님이 정해 준 비밀번호 그대로면 먼저 바꾸게 한다(내 화면에서)
     if (me && me.must_change_pw && !/home\.html$/.test(location.pathname)) { location.replace('home.html'); throw new Error('must change pw'); }
-    watchAuth(uid0, onSessionChange ? mine.sid : undefined, onSessionChange);
+    accountHome = isAdmin ? 'admin.html' : 'home.html';
+    const logo = document.querySelector('header.top .logo');
+    if (logo) logo.href = accountHome;
+    watchAuth(uid0, mine.sid, onSessionChange);
     guardBack();
     return { session: data.session, isAdmin: !!isAdmin, me };
   }
@@ -279,10 +314,9 @@
     } catch (_) {}
   }
   // 통신 오류: 로그아웃시키지 않고 다시 해 보라고 안내. 로그인이 만료된 경우만 로그인 화면으로.
-  function netFail(err) {
-    const m = String((err && (err.message || err.code)) || '');
+  function netFail(result = {}) {
     //  로그인 만료: 이 화면이 연 그 로그인일 때만 지운다(늦게 온 오류가 그 사이 로그인한 다른 학생·같은 학생의 새 로그인을 지우지 않게)
-    if (/jwt|token|401|not authenticated/i.test(m)) { dropPending(); dropIfMine().finally(() => location.replace('login.html')); throw new Error('expired'); }
+    if (authRejected(result)) { dropPending(); dropIfMine().finally(() => location.replace('login.html')); throw new Error('expired'); }
     const owner = mine;
     watchAuth(owner.uid, owner.sid);
     guardBack();
@@ -492,6 +526,7 @@
   function header(rightHtml) {
     const h = document.createElement('header'); h.className = 'top';
     h.innerHTML = '<a class="logo" href="index.html">' + esc(C.ACADEMY_NAME) + '</a><nav>' + (rightHtml || '') + '</nav>';
+    h.querySelector('.logo').href = accountHome;
     document.body.prepend(h);
     return h;
   }
