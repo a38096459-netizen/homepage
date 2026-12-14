@@ -54,6 +54,27 @@ dialog .df .left{margin-right:auto;display:flex;gap:8px}
 .credcard pre{flex:1;margin:0;white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.7}
 .credwarn{background:#FEF3F2;color:#B42318;border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px;line-height:1.6}
 @media(max-width:640px){.two{grid-template-columns:1fr}}
+/* 내 PC에서 실행하는 질의응답 */
+#pcAnswer{padding:18px 20px;margin:0 0 18px;background:linear-gradient(115deg,#fff 56%,var(--brand-soft));border-color:var(--brand-line)}
+#pcAnswer [hidden]{display:none!important}
+#pcAnswer .pcHead,#pcAnswer .pcActions,#pcAnswer .pcBottom{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#pcAnswer .pcHead{justify-content:space-between}
+#pcAnswer h2{display:flex;align-items:center;gap:9px;font-size:19px;letter-spacing:-.04em}
+#pcAnswer .pcIcon{display:grid;place-items:center;background:var(--brand-soft);color:var(--brand);width:34px;height:34px;border-radius:10px}
+#pcAnswer .pcPill{font-size:13px;letter-spacing:0;color:var(--muted);font-weight:600;padding:3px 9px;background:var(--bg);border-radius:18px}
+#pcAnswer .pcPill[data-ok="yes"]{color:var(--ok);background:var(--ok-soft)}
+#pcAnswer .pcPill[data-ok="busy"]{color:var(--brand);background:var(--brand-soft)}
+#pcAnswer .pcIntro{color:var(--muted);font-size:14px;line-height:1.6;margin:10px 0}
+#pcAnswer .pcBottom{border-top:1px solid var(--line);padding-top:12px;margin-top:12px;font-size:14px}
+#pcAnswer .pcStatus{flex:1;min-width:min(160px,100%);white-space:pre-line;overflow-wrap:anywhere}
+#pcAnswer #pcHour[aria-checked="true"]{border-color:#99d2aa;background:#f0fbf3;color:var(--ok)}
+#pcAnswer .pcSwitch{width:31px;height:19px;border-radius:20px;display:inline-flex;align-items:center;padding:3px;background:#8c95a6}
+#pcAnswer .pcSwitch:before{content:'';width:13px;height:13px;border-radius:50%;background:white}
+#pcAnswer #pcHour[aria-checked="true"] .pcSwitch{justify-content:flex-end;background:var(--ok)}
+#pcAnswer details{font-size:13px;color:var(--muted);margin-top:12px;line-height:1.65}
+#pcAnswer summary{cursor:pointer;color:var(--ink);font-weight:600}
+#pcAnswer details p{margin-top:6px}
+@media(max-width:650px){#pcAnswer{padding:14px}#pcAnswer .pcActions{width:100%;gap:7px}#pcAnswer .pcActions button{flex:1;padding:9px;font-size:14px}#pcAnswer .pcStatus{flex-basis:100%}}
 </style>
 </head>
 <body>
@@ -100,6 +121,27 @@ dialog .df .left{margin-right:auto;display:flex;gap:8px}
 
   <!-- 질의응답 -->
   <section class="pane" id="p-qna">
+    <section id="pcAnswer" class="card" aria-labelledby="pcTitle">
+      <div class="pcHead">
+        <h2 id="pcTitle"><span class="pcIcon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 3v-3a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z"/><path d="m8 8 3 3-3 3m5 0h3"/></svg></span>AI 답변 <span class="pcPill" id="pcBadge">연결 전</span></h2>
+        <div class="pcActions">
+          <button type="button" class="btn" id="pcHour" role="switch" aria-checked="false" disabled><span class="pcSwitch"></span>1시간마다</button>
+          <button type="button" class="btn primary" id="pcRun" disabled>지금 일괄 답변</button>
+          <button type="button" class="btn danger" id="pcStop" hidden>실행 중단</button>
+        </div>
+      </div>
+      <p class="pcIntro">모든 반에서 아직 답변이 없는 질문만 처리해요. 일반 답변은 바로 공개하고, 판단이 어려우면 선생님 확인을 기다려요.</p>
+      <div class="pcBottom">
+        <div class="pcStatus" id="pcStatus" role="status" aria-live="polite">답변 도구를 실행한 선생님 PC에서 연결해 주세요.</div>
+        <button type="button" class="btn small primary" id="pcConnect">이 PC 연결</button>
+        <button type="button" class="btn small" id="pcReload" hidden>답변 목록 새로고침</button>
+      </div>
+      <details><summary>처음 연결하거나 실행이 안 될 때</summary>
+        <p>이 PC에서 «AI 답변 시작»을 실행한 다음 «이 PC 연결»을 눌러 주세요. 브라우저가 로컬 네트워크 연결을 묻는 경우 이 홈페이지 주소를 확인하고 허용해 주세요. 연결하면 질의응답 전용 키가 하나 등록됩니다.</p>
+        <p>질문과 사진, 관련 교재의 일부가 이 PC의 Codex로 전달되며 ChatGPT 구독 사용량을 씁니다. PC가 켜져 있고 답변 도구가 실행 중이면 관리자 탭을 닫아도 예약이 유지됩니다. PC가 꺼져 있으면 다음 실행 때 한 번만 확인합니다.</p>
+        <p>«확인 대기»에는 공개된 미확인 답변과 보류된 답변이 함께 표시됩니다. «AI 연결»에서 해당 PC 연결을 끊으면 자동 답변도 중단됩니다.</p>
+      </details>
+    </section>
     <div class="bar">
       <div class="tabs" id="qTabs" style="margin:0">
         <button class="tab on" data-s="open">답변 대기</button>
@@ -2313,6 +2355,111 @@ dialog .df .left{margin-right:auto;display:flex;gap:8px}
     } finally { kBusy = false; $('kAdd').disabled = false; }
   };
 
+  // 공개 페이지에는 인증 정보가 없다. 권한이 있는 선생님만 전용 연결의 해시로 일회성 요청을 증명한다.
+  (function initPcAnswers(){
+    const E=id=>document.getElementById('pc'+id), btn=E('Run'), sw=E('Hour'), stop=E('Stop'), connect=E('Connect');
+    const memo='academy-pc-v1', label='내 PC · AI 답변';
+    const errors={auth:'이 PC에서 Codex에 ChatGPT 계정으로 로그인해 주세요.',limit:'구독 사용 한도에 도달했어요. 잠시 후 다시 실행해 주세요.',image:'사진을 모두 읽지 못해 저장을 보류했어요.',expired:'연결 시간이 지났어요. 다시 눌러 주세요.',denied:'이 PC의 로그인과 연결 권한을 확인해 주세요.',scope:'질의응답 전용 연결만 사용할 수 있어요.',revoked:'PC 연결이 해제됐어요. 다시 연결해 주세요.',busy:'이미 실행 중이에요.',format:'문제 또는 답변 형식을 확인하지 못했어요.',tools:'도구 사용이 감지돼 답변을 저장하지 않았어요.',engine:'Codex 실행에 실패했어요. PC의 로그인과 사용량을 확인해 주세요.',timeout:'응답이 늦어 중단했어요.',question:'바뀌었거나 저장할 수 없는 질문이 있어요.',server:'질의응답 서버 연결을 확인해 주세요.',network:'PC 답변 도구를 실행하고 브라우저의 로컬 네트워크 접근을 확인해 주세요.',db:'선생님 로그인과 AI 연결을 확인해 주세요.'};
+    let waiting=false, timer, last=null, digest='', seen=0;
+    const pane=()=>location.hash==='#qna'&&!document.hidden&&!KIT.authGone();
+    function flag(v){try{if(v)localStorage.setItem(memo,'1');else localStorage.removeItem(memo)}catch{}}
+    function message(s,tone,headline){
+      E('Badge').textContent=headline;E('Badge').dataset.ok=tone;
+      E('Status').textContent=s;
+    }
+    async function local(body){
+      const r=await fetch('http://127.0.0.1:18647/v1',{method:'POST',headers:{'Content-Type':'application/json','X-Academy':'1'},credentials:'omit',referrerPolicy:'no-referrer',mode:'cors',redirect:'error',cache:'no-store',body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
+      const v=await r.json();if(!r.ok||v.error)throw Error(v.error||'network');
+      return v;
+    }
+    async function confirmAdmin(){
+      const a=await within(sb.rpc('is_admin'),6000);
+      if(a.error||a.data!==true||!pane())throw Error('db');
+    }
+    async function identify(tag){
+      if(!tag)return '';
+      const r=await adminRead(sb.from('mcp_keys').select('key_hash').eq('label',label).eq('scope','qna').eq('revoked',false));
+      if(r.error||!r.data)throw Error('db');
+      for(const row of r.data)if((await sha256(row.key_hash)).slice(0,20)===tag)return row.key_hash;
+      return '';
+    }
+    async function pair(){
+      if(!confirm('이 PC에 질의응답 전용 연결을 만드시겠어요?\n\n질문과 사진, 필요한 교재 발췌만 이 PC의 Codex에서 처리합니다. 학생 명단이나 관리자 비밀번호는 답변 도구로 전송하지 않습니다.'))throw Error('cancel');
+      const next=await local({op:'prepare'});
+      if(!/^[a-f0-9]{64}$/.test(next.digest)||!/^[\w-]{32}$/.test(next.ticket)||!pane())throw Error('network');
+      const r=await sb.from('mcp_keys').insert({key_hash:next.digest,label,scope:'qna'}).select('id').single();
+      if(r.error||!r.data)throw Error('db');
+      try{
+        if(!pane())throw Error('cancel');
+        const v=await local({op:'pair',ticket:next.ticket});
+        digest=next.digest;return v;
+      }catch(e){
+        await sb.from('mcp_keys').update({revoked:true}).eq('id',r.data.id).eq('key_hash',next.digest);
+        throw e;
+      }
+    }
+    async function send(op,hello){
+      const enc=new TextEncoder();
+      const k=await crypto.subtle.importKey('raw',enc.encode(digest),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+      const raw=await crypto.subtle.sign('HMAC',k,enc.encode(hello.nonce+'|'+op));
+      const proof=Array.from(new Uint8Array(raw),n=>n.toString(16).padStart(2,'0')).join('');
+      if(!pane())throw Error('cancel');
+      return local({op,nonce:hello.nonce,proof});
+    }
+    const when=n=>new Date(n).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Seoul'});
+    function paint(v){
+      last=v;
+      const busy=!!v?.active, on=!!v?.enabled, linked=!!v?.linked;
+      btn.hidden=busy;stop.hidden=!busy;stop.disabled=waiting||!!v?.active?.cancelled;
+      sw.setAttribute('aria-checked',String(on));sw.setAttribute('aria-label','1시간마다 자동 답변');
+      sw.disabled=btn.disabled=!linked||waiting;
+      connect.hidden=linked;connect.disabled=waiting;
+      if(!linked)return;
+      E('Reload').hidden=!v.result;
+      const a=v.active||v.result;
+      let text=on?'다음 실행 '+when(v.next)+' · 1시간 간격':'주기 실행 꺼짐';
+      if(busy)text+='\n'+(a.cancelled?'중단 중':a.total===null?'질문 목록 확인 중':(a.saved+a.skipped+a.failed)+' / '+a.total+'건 처리 완료');
+      else if(a){
+        text+='\n'+when(a.finished)+(a.cancelled?' 중단':' 실행')+' · '+(a.total===0?'답변할 질문이 없어요.':'저장 '+a.saved+'건'+(a.held?' (보류 요청 '+a.held+'건)':'')+(a.skipped?' · 건너뜀 '+a.skipped+'건':'')+(a.failed?' · 실패 '+a.failed+'건':''));
+        if(a.finished!==seen){seen=a.finished;countOpen()}
+        if(a.problem)text+='\n'+(errors[a.problem]||'실행 결과를 확인해 주세요.');
+        if(a.unknown)text+='\n저장 결과가 불확실해요. 전체 목록을 확인해 주세요.';
+      }
+      message(text,busy?'busy':'yes',busy?'처리 중':on?'예약 중':'PC 연결됨');
+    }
+    async function check(op='state'){
+      if(waiting||!pane())return;
+      clearTimeout(timer);waiting=true;paint(last);
+      if(!last)message('이 PC의 답변 도구를 확인하고 있어요.','busy','확인 중');
+      try{
+        if(op!=='state')await confirmAdmin();
+        const h=await local({op:'hello'});
+        if(h.v!==1||!/^[\w-]{32}$/.test(h.nonce))throw Error('network');
+        if(!digest||(await sha256(digest)).slice(0,20)!==h.tag||op!=='state')digest=await identify(h.tag);
+        if(!digest&&op!=='connect')throw Error('revoked');
+        const v=digest?await send(op==='connect'?'state':op,h):await pair();
+        flag(true);last=v;
+      }catch(e){
+        const m=e.message;
+        digest='';last=null;
+        if(m==='revoked')flag(false);
+        message(m==='cancel'?'필요할 때 이 PC를 연결해 주세요.':(errors[m]||errors.network),'','연결 확인');
+        E('Reload').hidden=true;
+      }finally{
+        waiting=false;paint(last);
+        if(pane()&&last)timer=setTimeout(()=>check(),last.active?4500:45000);
+      }
+    }
+    connect.onclick=()=>check('connect');
+    sw.onclick=()=>{const on=last?.enabled;if(on||confirm('1시간 후부터 매시간 모든 반의 새 질문에 AI가 답변합니다. 일반 답변은 곧바로 학생에게 공개됩니다. 켤까요?'))check(on?'off':'on')};
+    btn.onclick=()=>{if(confirm('모든 반의 미답변 질문에 지금 AI 답변을 달까요?\n일반 답변은 학생에게 바로 보입니다. 선생님이 작성 중인 답변은 먼저 저장해 주세요.'))check('run')};
+    stop.onclick=()=>check('stop');
+    E('Reload').onclick=()=>{if(qLeaveOk()){qReset();loadQna()}};
+    function resume(){clearTimeout(timer);if(!pane())return;try{if(last||localStorage.getItem(memo)==='1')check()}catch{}}
+    window.addEventListener('hashchange',resume);document.addEventListener('visibilitychange',resume);
+    window.addEventListener('pagehide',()=>{clearTimeout(timer);digest=''});
+    resume();
+  })();
   await loadCore();
   show();
   countOpen();
