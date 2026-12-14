@@ -539,6 +539,7 @@ body{-webkit-user-select:none;user-select:none}
     else cue(curYt, openSeq);
   }
   function cue(vid, seq){
+    clearTimeout(captionTimer); captionAttempts = 0;
     document.querySelector('.stage').style.display = '';
     if (ytFailed) { showErr('유튜브 플레이어를 불러오지 못했어요.' + BROWSER_TIP, true); return; }
     showErr('');
@@ -552,12 +553,43 @@ body{-webkit-user-select:none;user-select:none}
   }
 
   const YT_ERR = { 2: '영상 주소가 잘못됐어요.', 5: '이 브라우저에서 재생할 수 없어요.', 100: '영상이 지워졌거나 «비공개»예요.', 153: '유튜브가 이 사이트에서의 재생을 막았어요.' };
+  // 이 보강 영상 플레이어에만 적용한다. 자막 모듈이 재생 뒤에 준비되기도 한다.
+  let captionTimer = 0, captionAttempts = 0;
+  function disableLessonCaptions(player){
+    if (!player || player !== yt || !cur || !ytReady || captionAttempts >= 6) return;
+    captionAttempts++;
+    // 플레이어 버전마다 제공하는 자막 제어 기능이 달라 미지원 시 재생은 그대로 둔다.
+    try {
+      if (typeof player.setOption === 'function') player.setOption('captions', 'track', {});
+    } catch (_) {}
+    try {
+      if (typeof player.unloadModule === 'function') player.unloadModule('captions');
+    } catch (_) {}
+  }
+  function captionsOnApiChange(e){
+    const player = e.target;
+    if (player !== yt || !cur || !ytReady) return;
+    try {
+      const modules = player.getOptions();
+      if (Array.isArray(modules) && !modules.includes('captions')) return;
+    } catch (_) {}
+    disableLessonCaptions(player);
+  }
+  function startWithoutCaptions(player){
+    const id = cur, video = curYt;
+    clearTimeout(captionTimer);
+    disableLessonCaptions(player);
+    captionTimer = setTimeout(() => {
+      if (cur === id && curYt === video) disableLessonCaptions(player);
+    }, 1200);
+  }
   window.onYouTubeIframeAPIReady = function(){
     yt = new YT.Player('yt', {
       host: 'https://www.youtube-nocookie.com',
       playerVars: COVER ? { controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1, origin: location.origin }
                         : { controls: 1, fs: 1, rel: 0, iv_load_policy: 3, playsinline: 1, origin: location.origin },
       events: {
+        onApiChange: captionsOnApiChange,
         onReady: () => { ytReady = true; if (cur && S(cur).hold) return; showErr(''); if (pendingId) { yt.cueVideoById(pendingId); pendingId = null; } },
         onError: e => showErr([101, 150].includes(Number(e.data)) ? '이 영상은 학원 홈페이지에서 재생할 수 없어요. 선생님께 영상 제목을 알려 주세요.' : (YT_ERR[e.data] || '영상을 재생하지 못했어요.') + BROWSER_TIP + ' 그래도 안 되면 선생님께 말씀해 주세요.'),
         onStateChange: e => {
@@ -567,6 +599,7 @@ body{-webkit-user-select:none;user-select:none}
           if (e.data !== YT.PlayerState.ENDED) S(cur).tail = null;
           if (e.data === YT.PlayerState.PLAYING) {
             if (!sameVideo()) return;
+            startWithoutCaptions(e.target);
             const x = S(cur);
             // 이번에 연 뒤 첫 재생, 또는 끝까지 본 뒤 다시 재생 = 재생 1번(멈췄다 이어 보기는 세지 않음)
             // 새 재생 번호를 만들 때마다 실패 횟수도 새로 센다(지난 재생에서 다 써 버린 재시도가 이번 재생을 막지 않게).
@@ -1023,6 +1056,7 @@ body{-webkit-user-select:none;user-select:none}
     }
     held.clear(); startTimes.clear(); playedAt.clear();
     pinTok = ''; pinC = null;
+    clearTimeout(captionTimer);
     try { if (yt) yt.destroy(); } catch (e) {}
     yt = null; ytReady = false;
   };
