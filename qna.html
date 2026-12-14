@@ -473,14 +473,16 @@
       + '<span class="unfold">이후 풀이 보기</span><span class="fold">이후 풀이 접기</span>'
       + '</summary>' + box(tail) + '</details>';
   }
+  function studentPost(q){
+    if (q.checked_at && !q.hold && (q.status === 'answered' || q.status === 'declined')) return q;
+    return { ...q, status: 'open', answer: null, sources: null, answered_by: null, answered_at: null, checked_at: null };
+  }
   function answerBox(q){
-    // AI 가 «답변 안 함» 처리한 것도 선생님이 확인했는지 보인다(AI 메모는 학생에게 안 보임)
-    if (q.status === 'declined') return '<div class="ans declined">' + (q.answered_by === 'ai' ? '<div class="lbl">' + esc(C.AI_NAME) + ' · ' + esc(fmt(q.answered_at)) + (q.checked_at ? '<span class="tag ok">✔ 선생님 확인</span>' : '<span class="tag">선생님 확인 전</span>') + '</div>' : '') + '<div class="txt">' + esc(q.answer || '공부와 관련된 질문에만 답하고 있어요.') + '</div></div>';
+    if (!q.checked_at || q.hold) return '';
+    if (q.status === 'declined') return '<div class="ans declined"><div class="txt">' + esc(q.answer || '공부와 관련된 질문에만 답하고 있어요.') + '</div></div>';
     if (q.status !== 'answered' || !q.answer) return '';
-    const who = q.answered_by === 'teacher' ? '선생님 답변' : esc(C.AI_NAME) + ' 답변';
-    const chk = q.answered_by === 'teacher' ? '' : (q.checked_at ? '<span class="tag ok">✔ 선생님 확인</span>' : '<span class="tag">선생님 확인 전</span>');
     const src = Array.isArray(q.sources) && q.sources.length ? '<div class="src">참고 자료: ' + q.sources.map(s => esc(s.title || '') + (s.page ? ' ' + esc(s.page) + (/^\d+(-\d+)?$/.test(String(s.page)) ? '쪽' : '') : '')).join(' · ') + '</div>' : '';
-    return '<div class="ans"><div class="lbl">' + who + ' · ' + esc(fmt(q.answered_at)) + chk + '</div>' + answerText(q) + src + '</div>';
+    return '<div class="ans"><div class="lbl">답변 · ' + esc(fmt(q.checked_at)) + '</div>' + answerText(q) + src + '</div>';
   }
   // 목록: 반·요청 번호를 고정해 두고 가장 최근 요청의 결과만 그린다(반을 빨리 바꿔도 다른 반 글이 섞이지 않게)
   const deleting = new Set();
@@ -503,7 +505,7 @@
       return;
     }
     if (!more && !rows.length) { list.innerHTML = '<div class="empty">아직 질문이 없어요. 첫 질문을 올려 보세요!</div>'; return; }
-    const all = shown.concat(rows);
+    const all = shown.concat(rows.map(studentPost));
     shown = all;
     // 이전 질문을 더 읽다가 실패해도 이미 보이는 사진의 재시도·확대는 그대로 쓴다
     const current = () => shown === all && cls === cur && stillMe();
