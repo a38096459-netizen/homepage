@@ -21,7 +21,7 @@ window.KIT_CONFIG = {
   // ---- 소개 페이지(index.html) ----
   INTRO: {
     headline: '개념부터 실전까지,\n끝까지 같이 갑니다.',
-    sub: '중·고등 내신과 수능 수학. 소수 정예로 한 명 한 명 챙깁니다.',
+    sub: '',
     teacher: {
       photo: '',                                     // 예: 'assets/teacher.jpg' (사진 파일을 assets 폴더에 넣고 이름 적기). 비우면 사진 칸 없음
       lines: [],
