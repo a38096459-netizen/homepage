@@ -1,0 +1,95 @@
+/* 학원 홈페이지 키트 공통 모양. 대표 색은 config.js 의 BRAND_COLOR(--brand). 글꼴 Pretendard(OFL, 무료) */
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --brand:#2F6FED;
+  --brand-soft:color-mix(in srgb, var(--brand) 10%, white);
+  --brand-line:color-mix(in srgb, var(--brand) 30%, white);
+  --ink:#16181D;--muted:#5B6270;--line:#E3E6EC;--bg:#F5F6F8;--card:#FFFFFF;
+  --ok:#15803D;--ok-soft:#E8F5EC;--warn:#B45309;--warn-soft:#FDF3E3;--bad:#C2410C;--bad-soft:#FDEDE6;
+  --r:14px;
+}
+html{-webkit-text-size-adjust:100%}
+body{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;word-break:keep-all;line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
+
+/* 머리글 */
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.logo{font-weight:800;font-size:19px;text-decoration:none;letter-spacing:-.02em}
+.top nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+/* 단추 */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:#fff;padding:9px 14px;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:var(--brand);color:var(--brand)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover{filter:brightness(1.07);color:#fff}
+.btn.danger{color:var(--bad);border-color:#F1C9B8}
+.btn.danger:hover{background:var(--bad-soft)}
+.btn.small{padding:6px 10px;font-size:14px;border-radius:8px}
+.btn.big{padding:14px 22px;font-size:17px;border-radius:12px}
+.btn:disabled{opacity:.5;cursor:default}
+
+/* 틀 */
+.wrap{max-width:1040px;margin:0 auto;padding:28px 20px 80px}
+.narrow{max-width:760px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+h1.page{font-size:28px;font-weight:800;letter-spacing:-.03em;margin-bottom:6px}
+.sub{color:var(--muted);font-size:15px}
+.empty{background:#fff;border:1px dashed #C9CED8;border-radius:var(--r);padding:40px 20px;text-align:center;color:var(--muted)}
+.msg{font-size:14px;margin-top:8px;min-height:1.4em}
+.msg.err{color:var(--bad)} .msg.ok{color:var(--ok)}
+
+/* 입력 */
+label.f{display:block;font-size:14px;font-weight:600;color:var(--muted);margin:12px 0 6px}
+.in,textarea.in,select.in{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:16px;background:#fff}
+.in:focus{outline:2px solid var(--brand-line);border-color:var(--brand)}
+textarea.in{min-height:120px;resize:vertical;line-height:1.6}
+
+/* 꼬리표 */
+.tag{display:inline-block;font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#EEF0F4;color:var(--muted);white-space:nowrap}
+.tag.brand{background:var(--brand-soft);color:var(--brand)}
+.tag.ok{background:var(--ok-soft);color:var(--ok)}
+.tag.warn{background:var(--warn-soft);color:var(--warn)}
+.tag.bad{background:var(--bad-soft);color:var(--bad)}
+
+/* 탭 */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
+.tab{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font-size:14.5px;font-weight:600;cursor:pointer}
+.tab.on{background:var(--ink);border-color:var(--ink);color:#fff}
+
+/* 표 */
+table.t{width:100%;border-collapse:collapse;background:#fff;font-size:14.5px}
+table.t th,table.t td{padding:10px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+table.t th{font-size:13px;color:var(--muted);font-weight:700;background:#FAFBFC}
+table.t tr:hover td{background:#FAFBFD}
+
+/* 질의응답 공통 */
+.q{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:12px}
+.q-head{display:flex;gap:6px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:13.5px;margin-bottom:10px}
+.q-head .sp{flex:1}
+.q-body{white-space:pre-wrap;font-size:16px;line-height:1.7}
+.q-imgs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.q-imgs img{max-width:220px;max-height:220px;border-radius:10px;border:1px solid var(--line);cursor:zoom-in;object-fit:cover}
+.ans{margin-top:14px;background:var(--brand-soft);border-radius:12px;padding:14px 16px}
+.ans .lbl{font-size:13px;font-weight:700;color:var(--brand);margin-bottom:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ans .src{margin-top:10px;padding-top:8px;border-top:1px solid rgba(0,0,0,.08);font-size:13px;color:var(--brand)}
+.ans .txt{white-space:pre-wrap;font-size:15.5px;line-height:1.75}
+.ans.declined{background:#F1F2F5}.ans.declined .txt{color:var(--muted)}
+.katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0}
+/* 학생 글의 수식이 너무 커도 그 글 칸 안에서만(다른 질문·단추를 가리지 않게) */
+.q-body,.ans .txt{overflow:auto;max-height:70vh;overflow-wrap:anywhere}
+.q-body .katex,.ans .txt .katex{max-width:100%}
+.zoom{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:100;cursor:zoom-out}
+.zoom.on{display:flex}.zoom img{max-width:96vw;max-height:94vh}
+
+@media(max-width:640px){
+  .wrap{padding:20px 14px 60px}
+  h1.page{font-size:24px}
+  .q-imgs img{max-width:46%}
+}
+
+/* 오래된 Safari(dialog 미지원)용 창 */
+dialog:not([open]){display:none}
+dialog[open]{margin:auto}            /* 전체 margin:0 초기화 때문에 가운데 정렬이 풀리지 않게 */
+dialog.dlg-fallback{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:200;box-shadow:0 0 0 100vmax rgba(0,0,0,.4);background:#fff;max-height:92vh;overflow:auto}

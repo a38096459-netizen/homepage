@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>보강 영상</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+/* 유튜브 «일부 공개» 영상을 지정 학생에게만. 유튜브 약관대로 플레이어를 가리지 않고 유튜브 기본 조작 단추를 쓴다(이름 표시는 플레이어 아래 띠에).
+   플레이어는 작은 휴대폰에서도 높이 200px 이상(유튜브 최소 크기). */
+body{-webkit-user-select:none;user-select:none}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:18px}
+.vcard{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:20px;display:flex;flex-direction:column;gap:12px;text-align:left;cursor:pointer;min-height:130px;transition:border-color .08s,transform .08s}
+.vcard:hover{border-color:var(--brand);transform:translateY(-2px)}
+.vcard.on{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-line)}
+.vcard .t{font-size:18px;font-weight:800;line-height:1.4}
+.vcard .n{font-size:14px;color:var(--muted)}
+.vcard .m{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13.5px;color:var(--muted);margin-top:auto}
+.player{background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:none;margin-top:18px}
+.player.show{display:block}
+.ptitle{padding:12px 16px;border-bottom:1px solid var(--line);font-size:17px;font-weight:800;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.stage{position:relative;width:100%;aspect-ratio:16/9;min-height:200px;background:#000;overflow:hidden}
+.stage > #yt, .stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.wmline{padding:8px 14px;background:#111;color:#bbb;font-size:13px;font-weight:700;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.perr{display:none;padding:12px 16px;background:#FEF3F2;color:#B42318;font-size:14.5px;line-height:1.6}
+.perr.on{display:block}
+.perr button{margin-top:8px}
+@media(max-width:640px){.player{margin-left:-6px;margin-right:-6px}}
+</style>
+</head>
+<body>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/common.js"></script>
+
+<div class="wrap">
+  <h1 class="page">보강 영상</h1>
+  <p class="sub" id="pageSub">선생님이 열어 준 영상만 보여요. 끝까지 보면 «다 봤어요»로 바뀌어요.</p>
+
+  <div class="perr" id="qWarn" role="alert"></div>
+  <div class="player" id="player">
+    <div class="ptitle"><span id="ptitle"></span><button class="btn small" id="pclose" type="button">닫기</button></div>
+    <div class="stage"><div id="yt"></div></div>
+    <div class="wmline" id="wmline"></div>
+    <div class="perr" id="perr"></div>
+    <p class="sub" style="padding:10px 16px">유튜브에서 다른 사이트의 재생을 허용하지 않는다는 안내가 나오면 이 영상은 학원 홈페이지에서 재생할 수 없어요. 선생님께 영상 제목을 알려 주세요.</p>
+  </div>
+
+  <div class="list" id="list"><div class="empty">불러오는 중…</div></div>
+</div>
+
+<script>
+(async function(){
+  const { C, sb, $, esc, fmtDay, header, setTitle, requireLogin, logout } = KIT;
+  if (KIT.loginUnavailable()) return;
+  KIT.loginBar();
+  const mark0 = KIT.logoutMark();
+  let stale = false, resetVideo = () => {};
+  function sessionChanged(){
+    if (stale || KIT.authGone()) return;
+    stale = true;
+    document.documentElement.style.visibility = 'hidden';
+    resetVideo(); location.reload();
+  }
+  const ctx = await requireLogin('any', sessionChanged);
+  if (stale || KIT.authGone()) return;
+  const sid0 = KIT.sidOf(ctx.session.access_token);
+  $('hOut').insertAdjacentHTML('beforebegin', ctx.isAdmin ? '<a class="btn small" href="admin.html#videos">관리 화면</a>' : '<a class="btn small" href="home.html">← 내 화면</a>');
+  $('hOut').onclick = logout;
+  setTitle('보강 영상');
+  if (ctx.isAdmin) $('pageSub').textContent = '관리자 미리보기: 모든 영상이 보이고 시청 기록은 남지 않아요.';
+  const uid = ctx.isAdmin ? 'admin' : ctx.me.id;
+  // 옛 판이 관리자 미리보기 때 남긴 기기 기록은 지운다(미리보기는 기록하지 않음)
+  if (ctx.isAdmin) { try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && /^mk_[a-z0-9]+_admin_/.test(k)) localStorage.removeItem(k); } } catch (e) {} }
+  const BROWSER_TIP = ' 카카오톡 안에서 열었다면 오른쪽 위 메뉴에서 «다른 브라우저로 열기»(사파리·크롬)로 열어 보세요. 학교·학원 와이파이에서 유튜브가 막혀 있을 수도 있어요.';
+  function showErr(t, retry){
+    if (!$('perr') || KIT.authGone()) return;
+    $('perr').innerHTML = t ? esc(t) + (retry ? '<br><button class="btn small" type="button" id="perrRetry">다시 불러오기</button>' : '') : '';
+    $('perr').classList.toggle('on', !!t);
+    if (t && retry) $('perrRetry').onclick = () => location.reload();
+  }
+
+  // 걸림돌: 오른쪽 클릭·개발자 도구 단축키·소스 보기·저장 막기(완전한 차단은 아님)
+  document.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('dragstart', e => e.preventDefault());
+  document.addEventListener('keydown', e => {
+    const k = (e.key || '').toLowerCase();
+    if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && ['i','j','c','k'].includes(k)) || (e.metaKey && e.altKey && ['i','j','c'].includes(k)) || ((e.ctrlKey || e.metaKey) && ['u','s','p'].includes(k))) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+
+  let videos = [], cur = null, curYt = null, yt = null, ytReady = false, ytFailed = false, tick = null, pendingId = null, openingId = null, openSeq = 0;
+  // 마감이 그날 밤(23:59)이 아니면 시각까지 보여 준다
+  const untilTxt = t => { const d = new Date(new Date(t).getTime() + 9 * 3600e3), hm = d.toISOString().slice(11, 16); return fmtDay(t) + (hm === '23:59' ? '' : ' ' + hm) + '까지'; };
+
+  // 이번 화면에서 서버가 시작 기록을 받은 영상은 늦게 온 목록에서도 «새 영상»으로 되돌리지 않는다
+  const started = new Set();
+  const startTimes = new Map();
+  // 최초 재생 시각은 탭을 닫아도 남긴다. 실시간 여부는 따로 단조 시계로 잰다
+  const playedAt = new Map(), START_TTL = 30 * 864e5;
+  const validStart = at => Number.isFinite(at) && at > 0 && at <= Date.now() && Date.now() - at < START_TTL;
+  const packStart = k => ({ k, at: playedAt.get(k) });
+  function unpackStart(p){
+    // 시각이 없는 옛 판 번호는 서버의 중복 방지 기한을 확인할 수 없어 자동으로 보내지 않는다
+    if (!p || typeof p.k !== 'string' || !p.k || !validStart(p.at)) return '';
+    playedAt.set(p.k, p.at); return p.k;
+  }
+  function markStarted(id){
+    started.add(id);
+    const v = videos.find(z => z.id === id);
+    const b = document.querySelector('.vcard[data-id="' + id + '"] .tag');
+    if (v && b) b.outerHTML = watchTag(v);
+  }
+  function watchTag(v){
+    if (ctx.isAdmin) return '<span class="tag">미리보기</span>';
+    const p = v.watched_pct || 0;
+    if (p >= 90) return '<span class="tag ok">다 봤어요</span>';
+    if (p > 0) return '<span class="tag brand">' + p + '% 봄</span>';
+    if (v.last_viewed_at || Number(v.view_count) > 0 || started.has(v.id)) return '<span class="tag brand">보기 시작함</span>';     // 긴 영상을 조금만 봐 1% 가 안 된 경우
+    return '<span class="tag warn">새 영상</span>';
+  }
+  let listSeq = 0;                                  // 마지막에 시작한 목록 조회의 결과만 화면에 쓴다(늦게 도착한 옛 결과가 새 «본 비율»을 덮지 않게)
+  async function loadList(){
+    const my = ++listSeq;
+    const { data, error } = await KIT.myVideos().then(data => ({ data }), error => ({ error }));
+    if (my !== listSeq || switchedAway() || !$('list')) return;
+    if (error) {
+      $('list').innerHTML = '<div class="empty">영상 목록을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.<br><button class="btn small" type="button" id="retryVideos">영상 목록 다시 읽기</button></div>';
+      $('retryVideos').onclick = () => {
+        if (switchedAway() || my !== listSeq) return;
+        $('retryVideos').disabled = true;
+        loadList();
+      };
+      return;
+    }
+    videos = data || [];
+    if (!videos.length) { $('list').innerHTML = '<div class="empty">지금 볼 수 있는 보강 영상이 없어요.</div>'; return; }
+    $('list').innerHTML = videos.map(v => '<button type="button" class="vcard' + (cur === v.id ? ' on' : '') + '" data-id="' + v.id + '">'
+      + '<span class="t">' + esc(v.title) + '</span>' + (v.note ? '<span class="n">' + esc(v.note) + '</span>' : '')
+      + '<span class="m"><span>' + (v.open_until ? esc(untilTxt(v.open_until)) : esc(fmtDay(v.created_at)) + ' 올림') + '</span>' + watchTag(v) + '</span>'
+      + '</button>').join('');
+    document.querySelectorAll('.vcard').forEach(b => b.onclick = () => openVideo(+b.dataset.id));
+    if (!synced) { synced = true; videos.forEach(v => syncStored(v.id)); }
+  }
+  // 이 기기에 남아 있는, 서버가 아직 다 받지 못한 본 칸을 목록을 열 때 한 번 다시 보낸다(영상을 닫아 버려 못 보낸 것 등)
+  let synced = false;
+  // 서버가 «다 받음»이라고 답한 적이 없는 기록(unsent)만 다시 보낸다. 자동으로 보내는 옛 기록(p_live=false)은
+  // 서버에 저장된 영상 길이를 바꾸지 못한다(옛 기기의 옛 길이로 되돌리지 않게 — 서버가 -4 로 거절하면 다음 실제 재생에서 길이를 확인할 때까지 보관한다)
+  // tries = 실패(연결 끊김·시작 기록 없음)만 센다. 서버가 «일부만 받음(-1)»이라고 하면 받은 만큼 나아간 것이므로 세지 않고 30초마다 이어 보낸다
+  // 전송 당시의 재생과 준비 요청을 구별한다. 준비 전이면 그 뒤 첫 열기까지만 거절을 반영한다
+  function accessGuard(id){
+    const x = S(id), play = x.play, limit = x.opens + (openingId === id ? 0 : 1);
+    return denied => {
+      const current = x.play === play && x.opens <= limit;
+      if (!current && denied) verifyOpening(id);
+      return current;
+    };
+  }
+  async function syncStored(id, tries){
+    if (ctx.isAdmin || cur === id || switchedAway()) return;                  // 지금 보고 있는 영상은 재생 중에 보낸다
+    const x0 = S(id);
+    if (x0.startQ.length && !tries) { await flushStarts(id); if (cur === id) return; }   // 지난번에 적지 못한 «재생 시작»부터(탭을 닫아 메모리에서 사라진 것 포함)
+    const x = S(id); const c0 = merge(id);
+    if (!x.unsent || x.waitDur || !x.dur || !x.slots.size || x.busy) return;
+    tries = tries || 0;
+    const n = Math.max(1, Math.ceil(x.dur / 5)); let bits = '';
+    for (let i = 0; i < n; i++) bits += x.slots.has(i) ? '1' : '0';
+    const current = accessGuard(id);
+    const v0 = x.ver, d0 = x.dur;                            // 보낸 그 기록 그대로일 때만 «다 보냄»으로 표시(응답 사이 새로 본 칸·다른 탭 기록은 남긴다)
+    const r = await rpcT('makeup_video_progress', { p_id: id, p_slots: bits, p_live: false, p_is_stream: !!x.stream, p_duration: d0 });
+    if (!current(!r.error && r.data === null)) return;
+    if (!r.error && r.data === null) {
+      markSent(id, v0, c0, d0); stopNoAccess(id, x.play); return;
+    }
+    if (cur === id) return;
+    if (r.error) { if (tries < 6) setTimeout(() => syncStored(id, tries + 1), 30000); return; }
+    const data = r.data;
+    if (data === -4) { await waitForDuration(id, v0, c0, d0); return; }
+    if (typeof data === 'number' && data >= 0) { markSent(id, v0, c0, d0); refreshSoon(); return; }   // 다 받음 → 목록의 «본 비율»도 새로
+    if (data === -2) { markSent(id, v0, c0, d0); return; }   // 받을 수 없음 → 그만
+    if (data === -1) { refreshSoon(); setTimeout(() => syncStored(id, tries), 30000); return; }       // 일부만 받음 → 받은 만큼 목록에 반영하고 30초 뒤 나머지(횟수 안 셈)
+    if (data === -3 && tries < 2) {                                                     // 시작 기록이 저장되지 않았던 재생 → 시작 기록부터
+      // 그 재생의 번호를 다시 쓴다(서버는 같은 번호를 한 번만 센다 — 응답만 끊겼던 시작을 두 번 세지 않게)
+      const key = startKey(id); if (!key) return;
+      const s2 = await rpcT('makeup_video_started', { p_id: id, p_play: key, p_live: false });   // 지난 재생 — «마지막으로 본 때»는 바꾸지 않음
+      if (!current(!s2.error && s2.data === false)) return;
+      if (s2.error) { scheduleRetry(id); return; }
+      if (!s2.error && s2.data === false) { stopNoAccess(id, x.play); return; }
+      if (!s2.error && s2.data === true) { markStarted(id); syncStored(id, tries + 1); }
+    }
+  }
+  // 다시 보낸 기록이 받아들여지면 목록(본 비율)을 한 번 새로 읽는다(여러 영상이 한꺼번에 끝나도 한 번만)
+  let refreshT = null;
+  const refreshSoon = () => { clearTimeout(refreshT); refreshT = setTimeout(loadList, 1500); };
+  // 응답이 오지 않는 요청은 20초 뒤 실패로 본다(보내는 중 표시가 영영 풀리지 않는 일이 없게. 서버는 같은 재생·같은 칸을 두 번 세지 않는다)
+  //  시청 기록은 이 화면을 연 학생의 로그인으로만 보낸다 — 그 사이 다른 탭에서 다른 학생이 로그인했으면 보내지 않는다(남의 기록에 합쳐지지 않게)
+  let pinTok = '', pinC = null;
+  const switchedAway = () => {
+    if (stale || KIT.authGone() || KIT.logoutMark() !== mark0 || KIT.storedUid() !== ctx.session.user.id) return true;
+    if (KIT.storedSid() === sid0) return false;
+    sessionChanged(); return true;
+  };
+  async function rpcT(name, args, liveNow, timeout = 20000){
+    try {
+      const play = args.p_id != null ? S(args.p_id).play : null;
+      const r = await KIT.timed(signal => sendRpc(name, args, liveNow, signal), timeout);
+      const denied = !r.error && ((name === 'makeup_video_play' || name === 'makeup_video_progress') && r.data === null || (name === 'makeup_can_watch' || name === 'makeup_video_started') && r.data === false);
+      if (denied && !switchedAway()) {
+        try { await KIT.checkVideoSession(); }
+        catch (error) {
+          if (!switchedAway() && cur === args.p_id && S(cur).play === play) {
+            S(cur).hold = {}; pendingId = null;
+            if (yt && ytReady) yt.pauseVideo();
+            document.querySelector('.stage').style.display = 'none';
+            showErr('로그인 상태를 확인하지 못했어요. 인터넷 연결을 확인하고 다시 불러와 주세요.', true);
+          }
+          return { error, switched: switchedAway() };
+        }
+      }
+      return switchedAway() ? { error: 'switched', switched: true } : r;
+    }
+    catch (error) { return { error }; }
+  }
+  async function sendRpc(name, args, liveNow, signal){
+    if (switchedAway()) return { error: 'switched', switched: true };
+    const ss = await sb.auth.getSession().catch(() => null);
+    if (signal.aborted) return { error: 'timeout' };
+    const ses = ss && ss.data && ss.data.session;
+    if (!ses || !ses.user || ses.user.id !== ctx.session.user.id || KIT.sidOf(ses.access_token) !== sid0 || switchedAway()) return { error: 'switched', switched: true };
+    if (ses.access_token !== pinTok) { pinTok = ses.access_token; pinC = KIT.pinned(pinTok); }
+    // 로그인 갱신을 기다린 시간까지 포함해 실제로 보내기 직전에 다시 본다
+    if (name === 'makeup_video_started' && !validStart(playedAt.get(args.p_play))) return { expired: true };
+    if (name === 'makeup_video_started' && args.p_live) {
+      const x = S(args.p_id), at = startTimes.get(args.p_play);
+      args.p_live = false;
+      try {
+        args.p_live = !!(at !== undefined && mono() - at < 20000 && cur === args.p_id && x.counted && !x.ended && x.playKey === args.p_play && ytReady && yt && yt.getPlayerState() === YT.PlayerState.PLAYING && yt.getVideoData().video_id === curYt);
+      } catch (e) {}
+    }
+    if (name === 'makeup_video_progress' && args.p_live) {
+      args.p_live = false;
+      try { args.p_live = !!(liveNow && liveNow()); } catch (e) {}
+      if (!args.p_live) { delete args.p_ended; delete args.p_vod_at; delete args.p_stream_at; }
+    }
+    if (signal.aborted || switchedAway()) return { error: 'cancelled' };
+    return pinC.rpc(name, args).abortSignal(signal);
+  }
+
+  // 영상마다 따로: 본 칸(5초 단위)·보낸 상태. 재생(영상을 열 때마다 새 번호 play)마다 응답을 구분한다
+  //  ver = 본 칸·길이가 바뀔 때마다 1씩(응답이 오는 사이 새로 본 칸의 «안 보냄» 표시를 지우지 않게)
+  //  startQ = 아직 서버에 적지 못한 «재생 시작»마다 만든 번호(짧은 영상을 두 번 끝까지 봐도 두 번으로 센다.
+  //           같은 번호는 서버가 한 번만 세므로 응답만 끊겨 다시 보내도 횟수가 늘지 않는다)
+  //  durPlay = 지금 재생(play)에서 플레이어가 알려 준 길이인지 — 그때만 «실시간(p_live)»으로 보낸다(옛 기기의 옛 길이로 다시 계산하지 않게)
+  //  이 기기의 저장본(localStorage)은 같은 브라우저의 여러 탭이 같이 쓴다: 저장할 때 다른 탭의 칸과 합치고(merge),
+  //  저장 번호(c)가 보낸 뒤에도 그대로일 때만 «다 보냄»으로 바꾼다(markSent — 다른 탭이 새로 적은 칸을 지우지 않게)
+  const st = {};
+  const S = id => st[id] || (st[id] = loadState(id));
+  let playSeq = 0;
+  const KEY = (p, id) => p + uid + '_' + id;
+  function readStore(id){
+    // 본 칸·길이·전송 여부·저장 번호를 한 값으로 읽는다. 옛 판은 처음 저장할 때 옮긴다
+    try {
+      const v = JSON.parse(localStorage.getItem(KEY('mk_v3_', id)) || 'null');
+      if (v && Array.isArray(v.slots)) return { slots: new Set(v.slots), dur: +v.dur || 0, stream: !!v.stream, unsent: !!v.unsent, waitDur: !!v.waitDur, c: +v.c || 0 };
+    } catch (e) {}
+    const slots = new Set(); let dur = 0, unsent = false, c = 0;
+    try { (JSON.parse(localStorage.getItem(KEY('mk_v2_', id)) || '[]') || []).forEach(n => slots.add(n)); } catch (e) {}
+    try { dur = +localStorage.getItem(KEY('mk_d_', id)) || 0; unsent = localStorage.getItem(KEY('mk_u_', id)) === '1'; c = +localStorage.getItem(KEY('mk_c_', id)) || 0; } catch (e) {}
+    return { slots, dur, unsent, c };
+  }
+  // 서버에 아직 적지 못한 «재생 시작» 번호도 이 기기에 남긴다(시작만 실패하고 탭을 닫아도 다음에 열 때 적는다)
+  //  서버가 적었다고 답하거나 최초 재생에서 30일이 지날 때까지 남긴다. 저장 공간 보호용 상한은 넉넉히 500개
+  // 걸린 시간은 기기 시계가 아닌 단조 시계로 잰다(시계를 뒤로 돌려도 권한 재확인·시청 기록 전송·끊김 정지가 멈추지 않게)
+  const mono = () => performance.now();
+  const Q_MAX = 500;
+  // 기기에 아직 적지 못한 번호만 따로 기억한다(다른 탭이 이미 보낸 옛 번호를 다시 적지 않게)
+  const held = new Map();
+  const unsaved = new Set();                     // 실제 시청 구간을 저장하지 못한 영상마다 기억한다
+  let noRoom = false;
+  const readQ = id => { try { const a = JSON.parse(localStorage.getItem(KEY('mk_q_', id)) || '[]'); return Array.isArray(a) ? a.map(unpackStart).filter(Boolean).slice(-Q_MAX) : []; } catch (e) { return []; } };
+  //  상한에 닿으면 이미 적어 둔(아직 못 보낸) 번호는 버리지 않고 새 번호를 기기에 적지 않는다(이 탭이 열려 있는 동안은 메모리에서 계속 다시 보냄)
+  function warnQ(probe){
+    const box = $('qWarn'); if (!box || ctx.isAdmin) return;
+    if (probe) {
+      const k = KEY('mk_test_', KIT.randomName());
+      try { localStorage.setItem(k, '0'.repeat(64)); localStorage.removeItem(k); noRoom = false; } catch (e) { noRoom = true; }
+    }
+    const full = cur != null && readQ(cur).length >= Q_MAX;
+    box.textContent = held.size ? '이 기기에 저장하지 못한 재생 기록이 있어요. 인터넷 연결을 확인해 주세요. 지금 탭을 닫으면 재생 횟수가 빠질 수 있어요.'
+      : full || noRoom ? '재생 기록을 더 저장할 공간이 없어요. 지금 재생하면 연결이 끊겼을 때 재생 횟수가 빠질 수 있어요. 인터넷 연결과 저장 공간을 확인해 주세요.' : '';
+    if (unsaved.size) box.textContent += (box.textContent ? ' ' : '') + '이 기기에 시청 구간을 저장하지 못했어요. 지금 탭을 닫으면 본 구간이 빠질 수 있어요. 인터넷 연결과 저장 공간을 확인해 주세요.';
+    box.classList.toggle('on', !!box.textContent);
+  }
+  function addQ(id, k){
+    if (ctx.isAdmin) return Promise.resolve();
+    held.set(k, id);
+    return doneQ(id, []);
+  }
+  //  보낸 번호를 뺀 빈자리에는 상한 때문에 기기에 못 적었던(메모리에만 있던) 번호를 채운다(탭을 닫아도 다음에 열 때 보내게)
+  function doneQ(id, ks){
+    if (ctx.isAdmin) return Promise.resolve();
+    ks.forEach(k => { held.delete(k); startTimes.delete(k); });
+    return LOCK(id, () => {
+      const key = KEY('mk_q_', id), before = readQ(id);
+      const a = before.filter(k => !ks.includes(k));
+      for (const [k, v] of held) {
+        if (!validStart(playedAt.get(k))) { held.delete(k); continue; }
+        if (a.length >= Q_MAX) break;
+        if (v === id && !a.includes(k)) a.push(k);
+      }
+      try {
+        if (!a.length) localStorage.removeItem(key);
+        else if (JSON.stringify(a) !== JSON.stringify(before)) localStorage.setItem(key, JSON.stringify(a.map(packStart)));
+      } catch (e) {
+        // 새 번호까지 못 적더라도 서버가 받은 번호는 먼저 뺀다
+        try { const rest = before.filter(k => !ks.includes(k)); if (rest.length) localStorage.setItem(key, JSON.stringify(rest.map(packStart))); else localStorage.removeItem(key); } catch (_) {}
+      }
+      const saved = new Set(readQ(id));
+      for (const [k, v] of held) if (v === id && saved.has(k)) held.delete(k);
+      if (!held.size && ks.length) noRoom = false;
+    }).finally(() => warnQ(false));
+  }
+  // 시작 기록을 다시 적을 때 쓸 번호: 이번 재생의 번호 → 이 기기에 남은 마지막 재생 번호(최초 재생에서 30일 안에만)
+  //  새 재생이 없는데 임의로 새 번호를 만들지 않는다(뒤늦게 성공한 옛 시작과 겹쳐 한 재생을 두 번 세지 않게)
+  function startKey(id){
+    const x = S(id);
+    if (x.playKey) return validStart(playedAt.get(x.playKey)) ? x.playKey : '';
+    try { return unpackStart(JSON.parse(localStorage.getItem(KEY('mk_p_', id)) || 'null')); } catch (e) { return ''; }
+  }
+  function loadState(id){
+    const s = readStore(id);
+    return { slots: s.slots, dur: s.dur, stream: !!s.stream, unsent: s.unsent, waitDur: !!s.waitDur, ver: 0, sent: -1, sentLen: 0, last: -1e9, busy: null, again: false, bad: false,
+             finishes: [], vodPlay: -1, rejected: null, startQ: readQ(id), starting: false, startTry: -1e9, counted: false, ended: false, opens: 0, play: 0, durPlay: -1, retryT: null, retries: 0, s3: 0, playKey: '' };
+  }
+  // 다른 탭이 적은 칸을 메모리로 합친다. 돌려줌: 지금 저장 번호
+  //  같은 실시간 방송은 긴 쪽에 맞춰 합친다. 일반 영상의 길이가 다르면 칸을 섞지 않는다: 지금 이 탭에서 재생 중이며 플레이어가 알려 준 길이면 이 탭 것을 지키고,
+  //  아니면 저장본(다른 탭이 더 나중에 적은 길이·칸)으로 바꾼다 — 옛 길이와 새 저장 번호가 섞여 새 기록이 지워지지 않게
+  function sameDur(a, b){ return a > 0 && b > 0 && Math.abs(a - b) < 1; }
+  function merge(id){
+    const x = S(id), s = readStore(id);
+    if (x.stream && s.stream) {
+      if (s.dur > x.dur) { x.dur = s.dur; x.ver++; x.sent = -1; x.sentLen = 0; }
+    } else if (sameDur(s.dur, x.dur)) {
+      // 5초 경계를 걸쳐도 먼저 저장한 길이를 지킨다. 넘치는 뒤 칸은 마지막 칸에 합친다
+      if (s.dur !== x.dur) {
+        const end = Math.ceil(s.dur / 5) - 1;
+        x.slots = new Set([...x.slots].map(k => Math.min(k, end)));
+        x.dur = s.dur; x.ver++; x.sent = -1; x.sentLen = 0;
+      }
+    } else if (s.dur && x.dur) {
+      // 저장을 기다리거나 저장에 실패한 새 길이·칸은 재생기를 닫아도 지킨다
+      if (unsaved.has(id) || (cur === id && x.durPlay === x.play)) return s.c;
+      x.dur = s.dur; x.stream = !!s.stream; x.slots = new Set(s.slots); x.unsent = s.unsent; x.waitDur = !!s.waitDur; x.durPlay = -1; x.ver++; x.sent = -1; x.sentLen = 0;
+      return s.c;
+    }
+    if (!x.dur && s.dur) x.dur = s.dur;
+    if (s.dur && x.durPlay !== x.play && !unsaved.has(id) && x.stream !== !!s.stream) { x.stream = !!s.stream; x.ver++; }
+    const n = x.dur ? Math.ceil(x.dur / 5) : Infinity;
+    let grew = false;
+    s.slots.forEach(k => { if (k < n && !x.slots.has(k)) { x.slots.add(k); grew = true; } });
+    if (grew) x.ver++;
+    if (s.unsent) x.unsent = true;
+    if (s.waitDur && x.durPlay !== x.play) x.waitDur = true;
+    return s.c;
+  }
+  // 같은 브라우저의 여러 탭이 이 기기 기록을 «읽고-합치고-쓰기»할 때 한 줄로 세운다(Web Locks — 없는 옛 브라우저는 이 탭 안에서만 차례대로)
+  const LOCK = (id, fn) => (navigator.locks && navigator.locks.request) ? navigator.locks.request('kit_mk_' + uid + '_' + id, () => fn()).catch(() => {}) : Promise.resolve().then(fn).catch(() => {});
+  // 다른 탭이 대기열을 비웠거나 저장 공간이 생겼으면 메모리에만 있던 번호를 다시 적는다
+  function refillQ(){
+    if (ctx.isAdmin || switchedAway()) return;
+    for (const id of new Set(held.values())) doneQ(id, []);
+    warnQ(false);
+  }
+  window.addEventListener('storage', e => {
+    if (e.key && e.key.indexOf('mk_test_') === 0) return;
+    if (held.size || !e.key || e.key.indexOf(KEY('mk_q_', '')) === 0) refillQ();
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { refillQ(); warnQ(true); } });
+  // 한 번에 적고 실제 저장값까지 확인한다. 짧은 시험 문자열을 적을 수 있어도 구간 저장 경고는 따로 지킨다
+  function writeStore(id, x, c){
+    const key = KEY('mk_v3_', id);
+    try {
+      const value = JSON.stringify({ slots: [...x.slots], dur: x.dur || 0, stream: !!x.stream, unsent: !!x.unsent, waitDur: !!x.waitDur, c });
+      localStorage.setItem(key, value);
+      if (localStorage.getItem(key) !== value) throw new Error('storage');
+      unsaved.delete(id);
+      try { ['mk_v2_', 'mk_d_', 'mk_u_', 'mk_c_'].forEach(p => localStorage.removeItem(KEY(p, id))); } catch (e) {}
+    } catch (e) { unsaved.add(id); }
+    warnQ(false);
+  }
+  // 새로 본 칸·길이를 저장(다른 탭 칸과 합쳐서). «안 보냄»으로 표시하고 저장 번호를 올린다
+  function saveState(id){
+    if (ctx.isAdmin) return Promise.resolve();               // 관리자 미리보기는 기록하지 않으므로 기기에도 남기지 않는다
+    unsaved.add(id);                                      // 잠금을 기다리는 사이 닫아도 옛 길이로 돌아가지 않게
+    return LOCK(id, () => {
+      const x = S(id), c = merge(id);
+      writeStore(id, x, c + 1);
+    });
+  }
+  // 보낸 기록 그대로(이 탭에서 새 칸 없음 · 다른 탭도 그 뒤 저장 안 함 · 저장본 길이도 보낸 길이 그대로)일 때만 «다 보냄»
+  //  d0 = 보낸 기록의 영상 길이 — 다른 탭이 다른 길이로 적은 미전송 기록을 이 전송으로 «보냄» 처리하지 않게
+  function markSent(id, v0, c0, d0){
+    return LOCK(id, () => {
+      const x = S(id); if (x.ver !== v0) return;
+      const { c, dur: sd } = readStore(id);
+      if (c !== c0) return;
+      if (d0 && sd && sd !== d0) {
+        // 기기에 못 적은 새 구간은 메모리에서만 전송 완료로 표시한다. 다른 길이의 저장본은 그대로 둔다
+        if (unsaved.has(id) && x.dur === d0) x.unsent = false;
+        return;
+      }
+      x.unsent = false; x.waitDur = false; writeStore(id, x, c + 1);
+    });
+  }
+  // -4만으로 어느 쪽이 옛 길이인지 알 수 없다. 보낸 그대로일 때만 다음 실제 재생을 기다리게 한다
+  function waitForDuration(id, v0, c0, d0){
+    return LOCK(id, () => {
+      const x = S(id), s = readStore(id);
+      if (x.ver !== v0 || x.dur !== d0 || s.c !== c0) return;
+      const different = s.dur && s.dur !== d0;
+      if (different && !unsaved.has(id)) return;
+      x.waitDur = true; x.unsent = true; x.durPlay = -1; x.ver++;
+      if (!different) writeStore(id, x, s.c + 1);
+    });
+  }
+  // 못 보낸 시작 기록·본 칸은 영상을 닫았거나 재생이 끝나도 30초마다 다시 보낸다(다 받을 때까지, 볼 수 없게 되면 그만).
+  //  partial = 서버가 일부만 받음(-1) — 나아가고 있으므로 실패 횟수(20번)를 쓰지 않는다
+  function scheduleRetry(id, partial){
+    const x = S(id);
+    if (x.retryT || x.bad || (!partial && x.retries >= 20) || switchedAway()) return;   // 계정이 바뀌었으면 다시 보내지 않는다
+    x.retryT = setTimeout(async () => {
+      x.retryT = null; if (!partial) x.retries++;
+      if (held.size) await doneQ(id, []);
+      if (x.startQ.length) await flushStarts(id);
+      if (x.unsent || x.finishes.length) sendPct(id, true);
+    }, 30000);
+  }
+
+  // 거절된 영상의 열기 응답만 무효로 한다. 다른 영상을 여는 요청은 그대로 둔다
+  function cancelOpening(id){
+    if (openingId !== id) return;
+    ++openSeq; openingId = null;
+    if (cur !== id && !switchedAway()) { alert('이 영상은 지금 볼 수 없어요. 선생님께 말씀해 주세요.'); loadList(); }
+  }
+  async function openVideo(id){
+    if (openingId === id || switchedAway()) return;
+    const v = videos.find(x => x.id === id); if (!v) return;
+    const seq = ++openSeq; openingId = id; S(id).opens++;
+    if (cur && cur !== id) { const prev = cur; if (yt && ytReady) yt.pauseVideo(); sendPct(prev, true); }
+    const { data: vid, error } = await rpcT('makeup_video_play', { p_id: id });
+    if (seq !== openSeq || switchedAway()) return;                          // 그 사이 다른 영상을 눌렀다
+    openingId = null;
+    if (error) { alert('연결이 잠깐 끊겼어요. 다시 눌러 주세요.'); return; }
+    if (!vid && cur === id) { stopNoAccess(id, S(id).play); return; }
+    if (!vid) { alert('이 영상은 지금 볼 수 없어요. 선생님께 말씀해 주세요.'); loadList(); return; }
+    if (cur && cur !== id) { rememberEdit(cur); sendPct(cur, true); refreshSoon(); }   // 앞 영상에서 이미 저장한 시청률도 목록에 반영한다
+    cur = id; curYt = vid; pendingId = null;
+    warnQ(true);
+    $('ptitle').textContent = v.title; $('player').classList.add('show');
+    const x = S(id);
+    x.hold = null; x.tail = null; x.edit = null; x.rejected = null; x.play = ++playSeq; x.counted = false; x.ended = false; x.bad = false;   // 열 때마다 새 재생(다시 보면 «본 횟수·마지막 본 때»가 새로 남는다)
+    x.retries = 0; x.s3 = 0;                               // 새 재생은 실패 횟수를 새로 센다(지난 재생에서 다 써 버렸어도 다시 보낸다)
+    lastOk = mono(); graceFor = -1;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    document.querySelectorAll('.vcard').forEach(b => b.classList.toggle('on', +b.dataset.id === id));
+    cue(vid, seq);
+  }
+  // 같은 영상의 지난 재생에서 거절이 늦게 오면 재생을 시작했어도 다시 확인할 때까지 멈추고 감춘다
+  async function verifyOpening(id){
+    cancelOpening(id);
+    const x = S(id);
+    if (cur !== id || switchedAway()) return;
+    const hold = x.hold = {}, play = x.play;
+    const keepPosition = x.counted && !x.ended && yt && ytReady;
+    pendingId = null;
+    document.querySelector('.stage').style.display = 'none';
+    if (keepPosition) yt.pauseVideo(); else if (yt && ytReady) yt.stopVideo();
+    showErr('이 영상을 볼 수 있는지 다시 확인하고 있어요.');
+    const r = await rpcT('makeup_can_watch', { p_id: id });
+    if (switchedAway()) return;
+    if (cur !== id || x.play !== play || x.hold !== hold) {
+      if (!r.error && r.data === false && (openingId === id || (cur === id && !x.hold))) verifyOpening(id);
+      return;
+    }
+    if (r && !r.error && r.data === false) { stopNoAccess(id, play); return; }
+    if (!r || r.error || r.data !== true) { showErr('볼 수 있는지 확인하지 못했어요. 인터넷 연결을 확인하고 목록에서 영상을 다시 눌러 주세요.', true); return; }
+    x.hold = null; lastOk = mono(); graceFor = -1;
+    if (keepPosition) { document.querySelector('.stage').style.display = ''; showErr('다시 재생해 주세요.'); }
+    else cue(curYt, openSeq);
+  }
+  function cue(vid, seq){
+    document.querySelector('.stage').style.display = '';
+    if (ytFailed) { showErr('유튜브 플레이어를 불러오지 못했어요.' + BROWSER_TIP, true); return; }
+    showErr('');
+    if (ytReady && yt) yt.cueVideoById(vid);
+    else {
+      pendingId = vid;
+      setTimeout(() => { if (seq === openSeq && pendingId === vid && !ytReady && !ytFailed) showErr('유튜브 플레이어가 아직 준비되지 않았어요.' + BROWSER_TIP, true); }, 10000);
+    }
+  }
+
+  const YT_ERR = { 2: '영상 주소가 잘못됐어요.', 5: '이 브라우저에서 재생할 수 없어요.', 100: '영상이 지워졌거나 «비공개»예요.', 153: '유튜브가 이 사이트에서의 재생을 막았어요.' };
+  window.onYouTubeIframeAPIReady = function(){
+    yt = new YT.Player('yt', {
+      host: 'https://www.youtube-nocookie.com',
+      playerVars: { controls: 1, fs: 1, rel: 0, iv_load_policy: 3, playsinline: 1, origin: location.origin },
+      events: {
+        onReady: () => { ytReady = true; if (cur && S(cur).hold) return; showErr(''); if (pendingId) { yt.cueVideoById(pendingId); pendingId = null; } },
+        onError: e => showErr([101, 150].includes(Number(e.data)) ? '이 영상은 학원 홈페이지에서 재생할 수 없어요. 선생님께 영상 제목을 알려 주세요.' : (YT_ERR[e.data] || '영상을 재생하지 못했어요.') + BROWSER_TIP + ' 그래도 안 되면 선생님께 말씀해 주세요.'),
+        onStateChange: e => {
+          if (!cur) return;
+          if (S(cur).hold) { if (e.data === YT.PlayerState.PLAYING) yt.pauseVideo(); return; }
+          if (e.data !== YT.PlayerState.ENDED) S(cur).tail = null;
+          if (e.data === YT.PlayerState.PLAYING) {
+            if (!sameVideo()) return;
+            const x = S(cur);
+            // 이번에 연 뒤 첫 재생, 또는 끝까지 본 뒤 다시 재생 = 재생 1번(멈췄다 이어 보기는 세지 않음)
+            // 새 재생 번호를 만들 때마다 실패 횟수도 새로 센다(지난 재생에서 다 써 버린 재시도가 이번 재생을 막지 않게).
+            //  번호는 이 재생 동안 기억해 두고(시작 기록을 다시 적을 때 같은 번호로) 이 기기에도 적어 둔다
+            if (!x.counted || x.ended) {
+              // 끝까지 본 뒤 다시 재생도 새 재생 — 응답 구분 번호(play)도 새로(지난 재생의 늦은 «볼 수 없음» 응답이 이번 재생을 멈추지 않게)
+              if (x.counted) { x.edit = null; x.rejected = null; const live = x.durPlay === x.play; x.play = ++playSeq; if (live) x.durPlay = x.play; }
+              const k = KIT.randomName(); x.startQ.push(k); x.playKey = k; x.counted = true; x.retries = 0; x.s3 = 0;
+              if (!ctx.isAdmin) { startTimes.set(k, mono()); playedAt.set(k, Date.now()); }
+              addQ(cur, k);
+              if (!ctx.isAdmin) { try { localStorage.setItem(KEY('mk_p_', cur), JSON.stringify(packStart(k))); } catch (e) {} }
+            }
+            x.ended = false; showErr(''); flushStarts(cur);
+            // 오래 멈춰 있다 다시 재생: 서버 확인 성공 시각은 그대로 두고, 이번 한 번만 20초 유예를 준 뒤 곧바로 다시 확인한다
+            if (mono() - lastOk > 60000) { if (graceFor !== lastOk) { graceFor = lastOk; graceUntil = mono() + 20000; } recheck(cur); }
+            startTick();
+          }
+          else if (e.data === YT.PlayerState.PAUSED) sendPct(cur, true);
+          // 끝까지 봄: 보낼 구간이 남았든(이미 다 보냈든) 목록의 «새 영상»·«본 비율»을 새로 읽는다
+          else if (e.data === YT.PlayerState.ENDED) { const x = S(cur);
+            if (!x.counted || x.ended || !ytReady || !yt) return;
+            try { if (yt.getVideoData().video_id !== curYt || yt.getPlayerState() !== YT.PlayerState.ENDED) return; } catch (e) { return; }
+            finishTail(cur, x); x.ended = true; warnQ(true); Promise.resolve(sendPct(cur, true)).catch(() => {}).finally(refreshSoon); }
+        }
+      }
+    });
+  };
+  const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
+  s.onerror = () => { ytFailed = true; showErr('유튜브를 불러오지 못했어요.' + BROWSER_TIP, true); };
+  document.head.appendChild(s);
+
+  // 실제로 재생이 시작됐을 때만 «봤음» 기록(카드를 누르기만 한 것은 기록하지 않음). 못 적은 시작은 쌓아 두고 차례로 적는다
+  async function flushStarts(id){
+    const x = S(id);
+    if (ctx.isAdmin || x.starting) return;
+    x.starting = true;
+    try {
+      while (x.startQ.length) {
+        const current = accessGuard(id), key = x.startQ[0]; x.startTry = mono();
+        const r = await rpcT('makeup_video_started', { p_id: id, p_play: key, p_live: key === x.playKey });   // 이 화면에서 막 시작한 재생만 «지금 봄»
+        if (r.expired) {
+          if (x.startQ[0] === key) x.startQ.shift();
+          await doneQ(id, [key]); continue;
+        }
+        if (r.error || typeof r.data !== 'boolean') { scheduleRetry(id); return; }
+        if (r.data === false) { if (current(true)) stopNoAccess(id, x.play); return; }
+        if (x.startQ[0] === key) x.startQ.shift();
+        doneQ(id, [key]);                                  // 서버가 받은 번호만 이 기기 대기열에서 뺀다
+        //  지금 보는 영상이면 목록 카드의 «새 영상» 표시를 바로 «보기 시작함»으로(목록을 다시 읽지 않아도)
+        markStarted(id);
+        if (cur !== id) refreshSoon();                     // 닫은 영상의 시작이 뒤늦게 적혔으면 목록(본 횟수)도 새로
+      }
+    } finally { x.starting = false; }
+  }
+  // 플레이어 안에서 다른 유튜브 영상(추천 등)으로 넘어갔으면 기록하지 않고 멈춘다
+  function sameVideo(){
+    try {
+      const d = yt && yt.getVideoData && yt.getVideoData();
+      if (d && d.video_id && curYt && d.video_id !== curYt) { yt.stopVideo(); showErr('다른 영상으로 넘어가서 멈췄어요. 목록에서 영상을 다시 눌러 주세요.'); return false; }
+    } catch (e) {}
+    return true;
+  }
+  // 종료 당시의 재생 번호·길이·본 칸을 따로 보낸다. 곧바로 다시 재생해도 새 재생의 칸과 섞지 않는다
+  async function flushEnds(id, x){
+    while (x.finishes.length && !x.bad && !x.hold && !switchedAway()) {
+      const f = x.finishes[0];
+      const current = () => x.finishes[0] === f && !x.hold && !x.bad && !switchedAway();
+      const args = { p_id: id, p_slots: f.bits, p_duration: f.dur, p_is_stream: f.stream, p_live: true, p_ended: true };
+      const r = await rpcT('makeup_video_progress', args, current, f.tried ? 20000 : 7000);
+      if (!current()) return;
+      if (r.error || !args.p_ended) {
+        if (!f.tried) { f.tried = true; continue; }
+        scheduleRetry(id); return;
+      }
+      if (r.data === -3) {
+        if (!validStart(playedAt.get(f.key))) { x.finishes.shift(); continue; }
+        if (!x.startQ.includes(f.key)) { x.startQ.push(f.key); addQ(id, f.key); }
+        await flushStarts(id);
+        if (!current()) return;
+        if (x.startQ.includes(f.key) || f.started) { scheduleRetry(id); return; }
+        f.started = true; continue;
+      }
+      if (r.data === null) {
+        if (x.play === f.play) stopNoAccess(id, f.play);
+        else { x.finishes.shift(); verifyOpening(id); }
+        return;
+      }
+      if (r.data === -4 || r.data === -2) {
+        // 옛 길이를 새 재생에 적용하지 않는다. 구간은 기기에 남아 있다
+        x.finishes.shift(); continue;
+      }
+      if (r.data !== -1 && !(typeof r.data === 'number' && r.data >= 0)) { scheduleRetry(id); return; }
+      x.finishes.shift(); refreshSoon();
+      if (r.data === -1) { x.unsent = true; scheduleRetry(id, true); }
+    }
+  }
+  // 본 칸을 서버로: 서버가 다른 기기에서 본 칸과 합쳐 비율을 센다(이 비율은 참고용).
+  // 돌려줌 = 보내는 중인 것과 덧붙인 마지막 전송이 모두 끝나는 Promise(닫기가 이것을 기다린 뒤 정리한다)
+  function sendPct(id, force){
+    if (!id || ctx.isAdmin || switchedAway()) return Promise.resolve();
+    const x = S(id);
+    if (x.busy) { if (force) x.again = true; return x.busy; }
+    if (x.bad || (!force && mono() - x.last < 15000)) return Promise.resolve();
+    x.busy = (async () => { do {
+      x.again = false;
+      if (x.finishes.length) await flushEnds(id, x);
+      if (!x.hold && !switchedAway()) await sendOnce(id);
+    } while (x.again && !x.bad && !switchedAway()); })().finally(() => { x.busy = null; });
+    return x.busy;
+  }
+  async function sendOnce(id){
+    const x = S(id); const c0 = merge(id); const d = x.dur || 0; if (!d || x.bad || x.waitDur) return;   // 그 영상의 길이(재생 중에 적어 둔 값)
+    const n = Math.max(1, Math.ceil(d / 5));
+    for (const k of [...x.slots]) if (k >= n) { x.slots.delete(k); x.ver++; }   // 영상이 짧아졌으면 길이 밖 칸은 버린다
+    const rejected = x.rejected && x.rejected.play === x.play && x.rejected.stream === x.stream && (x.stream || sameDur(x.rejected.dur, d));
+    if (rejected && (x.stream || mono() < x.rejected.next || cur !== id)) return;
+    if (!x.edit && !rejected && x.slots.size <= x.sent && n === x.sentLen && !x.unsent) return;   // 새 칸도 없고 길이도 그대로
+    let bits = '';
+    for (let i = 0; i < n; i++) bits += x.slots.has(i) ? '1' : '0';
+    x.last = mono(); const size = x.slots.size, v0 = x.ver, play = x.play;
+    //  지금 열린 이번 재생에서 플레이어가 알려 준 길이이고, 방금(20초 안) 실제로 재생 중이었을 때만 실시간 기록
+    //  (닫은 뒤·일시정지 뒤 한참 지나 다시 보내는 기록이 «마지막으로 본 때»를 그때로 바꾸지 않게)
+    const at = x.playTick, edit = x.edit, stream = !!x.stream;
+    // 닫기 직전 실제 재생에서 확인한 새 길이만, 확인한 때부터 20초 안에 보낸다
+    const closingEdit = () => !!(edit && edit === x.edit && edit.closed && edit.play === play && edit.dur === d && !x.stream && mono() - edit.at < 20000);
+    const args = { p_id: id, p_slots: bits, p_is_stream: !!x.stream, p_duration: d, p_live: (cur === id || closingEdit()) && x.durPlay === play && at !== undefined && mono() - at < 20000 };
+    // 새 길이의 첫 요청은 일찍 끊어 실제 재생 중 다시 확인할 시간을 남긴다
+    const urgent = edit;
+    const first = !!(args.p_live && urgent && urgent.play === play && urgent.dur === d && !urgent.tried);
+    if (first) urgent.tried = true;
+    // 이 기기의 지난 방송 표시와 관계없이 실제 재생에서 영상 종류를 확인한다
+    const video = curYt;
+    let confirmedAt = '';
+    const playing = () => {
+      if (!video || cur !== id || curYt !== video || x.play !== play || x.durPlay !== play || x.edit !== edit || x.stream !== stream || !x.counted || x.ended || x.hold || !ytReady || !yt) return false;
+      if (stream ? x.dur < d : x.dur !== d) return false;
+      try {
+        const info = yt.getVideoData();
+        const pd = Number(yt.getDuration());
+        return info.video_id === video && info.isLive === stream && yt.getPlayerState() === YT.PlayerState.PLAYING && Number.isFinite(pd) && pd > 0 && (stream ? pd > d - 1 : sameDur(pd, d));
+      } catch (e) { return false; }
+    };
+    if (args.p_live && (stream || edit || rejected) && playing()) {
+      const clock = await rpcT('kit_now', {}, null, 4000);
+      if (switchedAway() || x.play !== play || x.edit !== edit || x.stream !== stream) return;
+      if (!clock.error && typeof clock.data === 'string' && Number.isFinite(Date.parse(clock.data)) && playing()) {
+        confirmedAt = clock.data;
+        if (!stream && edit) { edit.vodAt = confirmedAt; edit.at = mono(); }
+      } else if (playing()) {
+        if (first) x.again = true;
+        else scheduleRetry(id);
+        return;
+      }
+    }
+    // 거절된 길이는 새 확인이 있을 때만 다시 보낸다
+    if (rejected && !confirmedAt) return;
+    const r = await rpcT('makeup_video_progress', args, () => {
+      if (x.play !== play || x.durPlay !== play || x.stream !== stream || (stream ? x.dur < d : x.dur !== d) || !x.counted || x.hold) return false;
+      if (mono() - at >= 20000) return false;
+      if (cur !== id) {
+        if (!closingEdit()) return false;
+        if (edit.vodAt) args.p_vod_at = edit.vodAt;
+        return true;
+      }
+      if (!ytReady || !yt || yt.getVideoData().video_id !== curYt) return false;
+      const state = yt.getPlayerState();
+      if (!x.ended && state === YT.PlayerState.PLAYING) {
+        // 로그인 갱신 사이에도 같은 영상·재생인지 확인한다. 재전송에는 확인 시각을 붙이지 않는다
+        if (confirmedAt && playing()) {
+          if (stream) args.p_stream_at = confirmedAt;
+          else args.p_vod_at = confirmedAt;
+        } else if (stream || rejected) return false;
+        return true;
+      }
+      if (edit && edit === x.edit && edit.play === play && !stream && (state === YT.PlayerState.PAUSED || state === YT.PlayerState.ENDED)) {
+        if (edit.vodAt && mono() - edit.at < 20000) args.p_vod_at = edit.vodAt;
+        return true;
+      }
+      return false;
+    }, first ? 7000 : 20000);
+    if (r.error) {
+      if (switchedAway()) return;
+      if (first && x.play === play && x.dur === d && !x.hold && urgent === x.edit && mono() - urgent.at < 20000) x.again = true;
+      else scheduleRetry(id);
+      return;
+    }
+    const data = r.data;
+    if (data === -4 && x.play === play && x.stream === stream && (stream || x.dur === d)) {
+      x.rejected = { play, dur: d, stream, next: mono() + 15000 };
+      x.vodPlay = -1;
+      if (edit === x.edit && edit) delete edit.vodAt;
+      x.unsent = true;
+    }
+    if (x.play !== play || x.dur !== d) {                  // 그 사이 길이가 바뀌거나 다시 열었다 — 옛 재생의 응답으로 새 재생 상태를 바꾸지 않는다
+      if (data === null) verifyOpening(id);
+      if (typeof data === 'number' && data >= 0) markSent(id, v0, c0, d);   // 옛 재생의 «볼 수 없음(null)»은 전송 성공이 아니다
+      return;
+    }
+    if (data === null) { markSent(id, v0, c0, d); stopNoAccess(id, play); return; }   // 볼 수 없게 됨(선생님이 닫음·마감)
+    if (data === -3) {                                     // 시작 기록이 없음 → 시작 기록부터 적고 한 번 더
+      // 이번 재생의 번호 그대로 다시 적는다(이미 적혔으면 서버가 다시 세지 않음)
+      if (x.s3++ < 3) { if (!x.startQ.length) { const k = startKey(id); if (!k) return; x.startQ.push(k); addQ(id, k); } await flushStarts(id); if (!x.startQ.length) x.again = true; else scheduleRetry(id); }
+      return;
+    }
+    if (data === -4) { await waitForDuration(id, v0, c0, d); return; }
+    if (data === -2) { x.bad = true; return; }             // 형식 문제 — 재생은 그대로, 기록만 안 보냄
+    if (data !== -1 && !(typeof data === 'number' && data >= 0)) { scheduleRetry(id); return; }
+    if (stream === x.stream && edit === x.edit) {
+      if (args.p_vod_at) { x.vodPlay = play; x.rejected = null; }
+      if (edit && (args.p_vod_at || !edit.known)) { x.edit = null; refreshSoon(); }
+    }
+    if (data === -1) { if (cur !== id) refreshSoon(); scheduleRetry(id, true); return; }  // 일부만 받음 → 조금 뒤 나머지(실패 횟수 안 씀). 닫은 영상이면 받은 만큼 목록에 반영
+    x.sent = size; x.sentLen = n; x.retries = 0; x.s3 = 0;
+    markSent(id, v0, c0, d);                                  // 보낸 그대로일 때만(응답 사이 새로 본 칸·다른 탭 칸은 «안 보냄»으로 남는다)
+    if (cur !== id || x.ended) refreshSoon();              // 닫은 뒤 다시 보내 받아들여졌거나 끝까지 봤으면 목록의 «본 비율»·«새 영상» 표시도 새로
+  }
+  let lastOk = mono(), graceUntil = 0, graceFor = -1;   // 마지막으로 서버가 «볼 수 있음»이라고 답한 때 · 재개 유예
+  // 정상 종료 때 직전 위치에서 재생 속도에 맞게 이어진 끝부분만 채운다
+  function finishTail(id, x){
+    const prev = x.tail; x.tail = null;
+    if (ctx.isAdmin || !prev || prev.play !== x.play || !x.counted || x.ended || x.hold || !ytReady || !yt) return;
+    try {
+      if (yt.getVideoData().video_id !== curYt || yt.getPlayerState() !== YT.PlayerState.ENDED) return;
+      const pos = Number(yt.getCurrentTime()), d = Number(yt.getDuration());
+      const elapsed = (mono() - prev.at) / 1000;
+      if (!Number.isFinite(pos) || !Number.isFinite(d) || !sameDur(d, x.dur) || !sameDur(d, prev.dur)) return;
+      // 종료 알림이 늦어져도 연속 재생으로 인정할 거리는 최대 2초 재생분으로 제한한다
+      if (x.durPlay !== x.play || elapsed < 0 || pos < prev.pos || Math.abs(d - pos) > 0.25 || d - prev.pos > Math.min(elapsed, 2) * prev.rate + 0.3) return;
+      const end = Math.ceil(x.dur / 5) - 1;
+      for (let k = Math.floor(prev.pos / 5) + 1; k <= end; k++) x.slots.add(k);
+      // 이 기기에서 이미 끝 칸을 봤어도 서버의 기준 칸 수가 다를 수 있다
+      let bits = '';
+      for (let i = 0; i <= end; i++) bits += x.slots.has(i) ? '1' : '0';
+      x.finishes.push({ play: x.play, key: x.playKey, dur: x.dur, stream: !!x.stream, bits, at: mono() });
+      x.ver++; x.unsent = true; saveState(id);
+    } catch (e) {}
+  }
+  let lastCheck = mono();
+  function startTick(){
+    if (!tick) tick = setInterval(samplePlaying, 500);
+    samplePlaying();
+  }
+  function samplePlaying(){
+      if (!yt || !ytReady || !cur || S(cur).hold || !yt.getDuration) return;
+      // 서버 확인이 3분 넘게 안 되면(응답이 오지 않는 경우 포함) 재생을 멈춘다 — 재생·멈춤으로는 이 시각이 늘어나지 않는다
+      if (yt.getPlayerState() === YT.PlayerState.PLAYING && mono() - lastOk > 180000 && mono() > graceUntil) {
+        yt.pauseVideo(); showErr('인터넷 연결을 확인하고 있어요. 연결되면 다시 재생해 주세요.'); recheck(cur); return;
+      }
+      if (yt.getPlayerState() === YT.PlayerState.PLAYING) {
+        if (!sameVideo()) return;
+        const pos = Number(yt.getCurrentTime()), x = S(cur);
+        if (!x.counted || x.ended || !Number.isFinite(pos) || pos < 0) return;
+        let urgent = false;
+        // 플레이어가 길이를 알려 준 뒤에만(메타데이터를 읽기 전에는 0) 그 길이를 «이번 재생의 실시간 길이»로 쓴다 — 저장된 옛 길이는 실시간으로 보내지 않는다
+        const pd = Number(yt.getDuration());
+        if (Number.isFinite(pd) && pd > 0) {
+          // 방송 표시가 없으면 같은 재생에서 길이가 늘어난 영상을 기억해 다시 열 때도 본 칸을 지킨다
+          let known = false;
+          let live = x.stream || (x.durPlay === x.play && pd > x.dur && !sameDur(pd, x.dur));
+          try {
+            const info = yt.getVideoData();
+            if (info && info.video_id === curYt && typeof info.isLive === 'boolean') { live = info.isLive; known = true; }
+          } catch (e) {}
+          // 다른 탭이 먼저 본 방송 길이를 짧게 되돌리지 않는다. 일반 영상의 길이는 재생마다 소수점 아래가 조금씩 다를 수 있어
+          //  1초 안쪽 차이는 같은 길이로 보고 처음 적어 둔 길이를 그대로 쓴다(서버도 같은 기준 — 본 칸이 지워지지 않게)
+          const dur = sameDur(pd, x.dur) ? x.dur : live && x.stream ? Math.max(pd, x.dur) : pd;
+          const changed = dur !== x.dur, waiting = x.waitDur, liveChanged = live !== x.stream;
+          const k = Math.min(Math.floor(pos / 5), Math.ceil(dur / 5) - 1);
+          // 일반 영상의 새 길이는 실제 재생 중 바로 보낸다. 전송 중이면 다음 차례로 남긴다
+          if (changed || liveChanged) x.vodPlay = -1;
+          if (x.rejected && (liveChanged || (!live && !sameDur(dur, x.rejected.dur)))) x.rejected = null;
+          urgent = !live && (changed || waiting || liveChanged || (known && x.vodPlay !== x.play && (!x.edit || !x.edit.known)));
+          if (urgent) x.edit = { play: x.play, dur, at: mono(), known };
+          else if (live) x.edit = null;
+          if (changed && x.dur && !(live && dur > x.dur)) x.slots.clear();
+          x.stream = live;
+          x.dur = dur; x.durPlay = x.play; x.waitDur = false;
+          if (changed || waiting || liveChanged) { x.sent = -1; x.sentLen = 0; }
+          if (changed || waiting || liveChanged || !x.slots.has(k)) {
+            x.slots.add(k); x.ver++; x.unsent = true; saveState(cur);
+          }
+          x.playTick = mono();
+          let rate = 1;
+          try { const r = Number(yt.getPlaybackRate()); if (Number.isFinite(r) && r > 0) rate = r; } catch (e) {}
+          x.tail = { play: x.play, pos, dur, at: x.playTick, rate };
+        }                               // 마지막으로 실제 재생 중이던 때(멈춘 뒤 한참 지나 다시 보내는 기록은 «실시간»이 아니다)
+        if (x.startQ.length && !x.starting && mono() - x.startTry > 15000) flushStarts(cur);   // 시작 기록 실패 → 다시
+        sendPct(cur, urgent);
+        // 재생 중에도 1분마다 «아직 볼 수 있는지» 다시 확인(선생님이 닫았거나 마감이 지났으면 멈춤)
+        if (mono() - lastCheck > 60000) { lastCheck = mono(); recheck(cur); }
+      }
+  }
+  let checking = false;
+  async function recheck(id){
+    if (checking) return; checking = true;
+    const play = S(id).play;
+    // 로그인 갱신과 권한 확인의 제한 시간은 rpcT에서 함께 관리한다
+    let r;
+    try { r = await rpcT('makeup_can_watch', { p_id: id }); }
+    finally { checking = false; }
+    if (cur !== id || S(id).play !== play) { if (r && !r.error && r.data === false) verifyOpening(id); return; }
+    if (r && !r.error && r.data === false) { stopNoAccess(id, play); return; }
+    if (S(id).hold) return;
+    if (r && !r.error && r.data === true) { lastOk = mono(); showErr(''); return; }
+    // 확인이 3분 넘게 계속 안 되면 일단 멈춘다(연결이 돌아오면 다시 재생)
+    if (mono() - lastOk > 180000 && mono() > graceUntil) { if (yt && ytReady) yt.pauseVideo(); showErr('인터넷 연결을 확인하고 있어요. 연결되면 다시 재생해 주세요.'); }
+  }
+  // 볼 수 없게 됨: 그 재생(play)이 아직 지금 화면의 재생일 때만 닫는다
+  function stopNoAccess(id, play){
+    const x = S(id);
+    if (play !== undefined && x.play !== play) return;     // 옛 재생의 응답 — 새 재생의 대기 기록·재시도는 건드리지 않는다
+    // 같은 영상의 뒤늦은 열기 응답은 무효로 한다. 다른 영상을 여는 요청은 그대로 둔다
+    cancelOpening(id);
+    x.edit = null; x.finishes = []; x.tail = null; x.rejected = null;
+    if (x.startQ.length) doneQ(id, x.startQ.slice());
+    x.startQ = []; if (x.retryT) { clearTimeout(x.retryT); x.retryT = null; }
+    if (!id || cur !== id) return;
+    pendingId = null; curYt = null;
+    if (yt && ytReady) yt.stopVideo();
+    $('player').classList.remove('show'); cur = null; warnQ(false);
+    alert('이 영상은 이제 볼 수 없어요(선생님이 닫았거나 마감이 지났어요).');
+    loadList();
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) sendPct(cur, true); });
+  window.addEventListener('pagehide', () => sendPct(cur, true));
+  // 닫거나 다른 영상으로 넘어가기 직전에 확인한 편집 상태를 지킨다
+  function rememberEdit(id){
+    if (id) {
+      const x = S(id), edit = x.edit;
+      try {
+        if (edit && edit.play === x.play && !x.hold && ytReady && yt && yt.getVideoData().video_id === curYt) edit.closed = true;
+      } catch (e) {}
+    }
+  }
+  // 지금 영상을 바로 떼어 내고 마지막 본 칸을 다 보낼 때까지 기다린다
+  $('pclose').onclick = async () => {
+    const id = cur, seq = ++openSeq;
+    rememberEdit(id);
+    cur = null; curYt = null; pendingId = null; openingId = null;
+    refillQ();
+    if (yt && ytReady) yt.pauseVideo();
+    $('player').classList.remove('show');
+    if (id) { await sendPct(id, true); if (S(id).startQ.length || S(id).unsent || S(id).finishes.length) scheduleRetry(id); }   // 못 보낸 것은 닫은 뒤에도 다시 보낸다
+    if (seq !== openSeq) return;                         // 그 사이 다른 영상을 열었다
+    if (yt && ytReady) yt.stopVideo();
+    loadList();
+  };
+
+  // 이름 띠: 이름 + 연락처 끝 4자리 + 날짜(화면 녹화 유출 억제)
+  //  날짜는 기기 시간대와 상관없이 한국 날짜로, 열어 둔 채 자정을 넘기면 1분 안에 바뀐다
+  const tail = String((ctx.me && ctx.me.phone_tail) || '');
+  const drawWm = () => {
+    const k = new Date(Date.now() + 9 * 3600e3);
+    const label = (ctx.me ? ctx.me.name : '미리보기') + (tail ? ' ' + tail : '') + ' · ' + (k.getUTCMonth() + 1) + '.' + k.getUTCDate();
+    $('wmline').innerHTML = '<span>' + esc(label) + '</span><span>' + esc(C.ACADEMY_NAME) + ' 수강생 전용 · 녹화·공유 금지</span>';
+  };
+  // 같은 학생의 새 로그인은 재생기와 이 탭의 전송 대기 상태를 정리한 뒤 처음부터 확인한다
+  resetVideo = () => {
+    ++openSeq; ++listSeq;
+    cur = curYt = pendingId = openingId = null;
+    clearInterval(tick); clearTimeout(refreshT);
+    for (const x of Object.values(st)) {
+      clearTimeout(x.retryT); x.retryT = null; x.again = false; x.bad = true;
+      x.startQ = []; x.finishes = []; x.edit = x.rejected = x.tail = null;
+    }
+    held.clear(); startTimes.clear(); playedAt.clear();
+    pinTok = ''; pinC = null;
+    try { if (yt) yt.destroy(); } catch (e) {}
+    yt = null; ytReady = false;
+  };
+  if (switchedAway()) return;
+  drawWm(); setInterval(drawWm, 60e3);
+
+  loadList();
+})();
+</script>
+</body>
+</html>

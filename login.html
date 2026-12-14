@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>로그인</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+body{display:flex;flex-direction:column}
+.box{width:100%;max-width:400px;margin:56px auto 40px;padding:0 18px}
+.box h1{font-size:26px;font-weight:800;letter-spacing:-.03em;margin-bottom:4px}
+.box .card{margin-top:20px;padding:24px}
+.box .btn.primary{width:100%;margin-top:18px;padding:13px}
+.hint{font-size:13.5px;color:var(--muted);margin-top:14px;line-height:1.6}
+</style>
+</head>
+<body>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/common.js"></script>
+
+<div class="box">
+  <h1>로그인</h1>
+  <p class="sub" id="sub"></p>
+  <form class="card" id="form" autocomplete="on" method="post" action="javascript:void(0)">
+    <label class="f" for="id">아이디</label>
+    <input class="in" id="id" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+    <label class="f" for="pw">비밀번호</label>
+    <input class="in" id="pw" name="password" type="password" autocomplete="current-password" required>
+    <button class="btn primary" id="go" type="submit" disabled>로그인</button>
+    <div class="msg" id="msg"></div>
+    <p class="hint">아이디·비밀번호는 선생님께 받아요. 잊어버렸으면 선생님께 말씀하면 새 비밀번호를 알려 드려요.<br>선생님은 이메일 주소로 로그인합니다.</p>
+  </form>
+</div>
+
+<script>
+(async function(){
+  if (KIT.loginUnavailable()) return;
+  const { C, sb, $, loginEmail, header, setTitle, notSetUp } = KIT;
+  header('<a class="btn small" href="index.html">← 소개</a>');
+  setTitle('로그인');
+  $('sub').textContent = C.ACADEMY_NAME;
+  const msg = (t, k) => { $('msg').textContent = t; $('msg').className = 'msg ' + (k || ''); };
+  const readOwner = () => ({ uid: KIT.storedUid(), sid: KIT.storedSid(), mark: KIT.logoutMark() });
+  let owner = readOwner(), watchingOut = false, ownerChanged = false;
+  const sameOwner = () => KIT.storedUid() === owner.uid && KIT.storedSid() === owner.sid && KIT.logoutMark() === owner.mark;
+  // 뒤로 가기 캐시에 아이디·비밀번호·개인별 안내를 남기지 않는다
+  window.addEventListener('pagehide', () => {
+    ownerChanged = true;
+    document.documentElement.style.visibility = 'hidden';
+    if ($('id')) $('id').value = '';
+    if ($('pw')) $('pw').value = '';
+    if ($('msg')) msg('');
+  });
+  window.addEventListener('pageshow', e => {
+    if (!e.persisted) return;
+    if (sameOwner()) location.reload(); else location.replace('login.html');
+  });
+  if (notSetUp) { msg('설치가 아직 끝나지 않았어요: assets/config.js 에 Supabase 주소와 키를 넣어 주세요.', 'err'); $('go').disabled = true; return; }
+  if (/msg=inactive/.test(location.search)) msg('지금은 이 계정을 쓸 수 없어요. 선생님께 말씀해 주세요.', 'err');
+  const qs = new URLSearchParams(location.search);
+  const showPending = () => msg('새 비밀번호 발급이 끝났는지 확인이 필요해요. 선생님께 비밀번호 발급 상태를 확인해 달라고 말씀해 주세요.', 'err');
+  // 비밀번호 변경 결과와 아이디는 이 탭에서 방금 남긴 일회성 기록으로만 확인한다
+  let newIdQ = '', idChanged = false, pwResult = false;
+  try {
+    const raw = sessionStorage.getItem('kit_new_id');
+    ['kit_new_id', 'kit_new_id_mark', 'kit_new_id_changed'].forEach(k => sessionStorage.removeItem(k));
+    const r = JSON.parse(raw || 'null');
+    if (r && r.q === location.search && r.mark === owner.mark && r.at <= Date.now() && Date.now() - r.at < 300000 &&
+        (!owner.uid || (r.uid === owner.uid && r.sid === owner.sid))) {
+      pwResult = true;
+      newIdQ = typeof r.id === 'string' ? r.id.slice(0, 40) : '';
+      idChanged = r.changed === true;
+    }
+  } catch (e) {}
+  // 옛 판이 주소에 남긴 아이디는 읽지 않고 주소에서 지운다
+  if (qs.has('id')) { qs.delete('id'); try { history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs : '')); } catch (e) {} }
+  //  fin=check: 첫 비밀번호 표시가 풀렸는지 확인하지 못함
+  //  fin=1: 비밀번호는 바뀌었지만 서버에 바꾼 시각만 못 적음(다시 바꿀 필요 없음) · again=1: 첫 비밀번호 바꾸기의 마무리를 못 함(로그인 뒤 한 번 더)
+  if (pwResult && qs.get('msg') === 'changed') msg('비밀번호를 바꿨어요. 새 비밀번호로 다시 로그인해 주세요.' + (newIdQ ? (idChanged ? ' 아이디도 «' + newIdQ + '»(으)로 바뀌어 있어요.' : ' 아이디는 «' + newIdQ + '»예요.') : '')
+    + (qs.get('fin') === 'check' ? ' 마무리가 됐는지 확인하지 못했어요. 로그인한 뒤 비밀번호를 바꾸라는 안내가 다시 나올 때만 한 번 더 바꿔 주세요.' : /[?&]again=1/.test(location.search) ? ' 마무리를 못 했으니 로그인한 뒤 같은 새 비밀번호로 한 번 더 «바꾸기»를 눌러 주세요.' : /[?&]fin=1/.test(location.search) ? ' (서버에 바꾼 시각만 적지 못했어요 — 다시 바꿀 필요는 없어요.)' : ''), /[?&]again=1/.test(location.search) ? 'err' : 'ok');
+  if (pwResult && qs.get('msg') === 'unsure') msg('비밀번호가 바뀌었는지 확인하지 못했어요. 새 비밀번호로 먼저 로그인해 보고, 안 되면 원래 비밀번호로 로그인해 주세요.' + (newIdQ ? (idChanged ? ' 아이디가 «' + newIdQ + '»(으)로 바뀌어 있어요.' : ' 아이디는 «' + newIdQ + '»예요.') : ''), 'err');
+  const pwPending = pwResult && qs.get('msg') === 'pw_pending';
+  if (pwPending) showPending();
+  if (newIdQ) $('id').value = newIdQ;
+  if (/msg=again/.test(location.search)) msg('로그인이 끝났어요(비밀번호가 새로 정해졌을 수 있어요). 다시 로그인해 주세요.', 'err');
+
+  // 사이트 데이터 저장이 막힌 브라우저(사생활 보호 모드·일부 인앱 브라우저)는 로그인해도 다음 화면에서 풀린다 — 먼저 알린다
+  const storageOk = (() => { try { const k = '__kit_t'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return true; } catch (e) { return false; } })();
+  //  저장 공간이 가득 찬 것이면 이미 저장된 로그인이 남아 있을 수 있다 — 그 로그인을 지울 «로그아웃»을 둔다(지우기는 공간이 없어도 된다)
+  const outBtn = () => { if ($('outNow')) return; const b = document.createElement('button'); b.type = 'button'; b.id = 'outNow'; b.className = 'btn'; b.style.marginTop = '8px'; b.textContent = '로그아웃'; b.onclick = () => KIT.logoutFor(owner); $('msg').after(b); };
+  let oldAuth = false; try { oldAuth = !!localStorage.getItem('kit-auth'); } catch (e) {}
+  if (!storageOk && oldAuth) { watchOut(); msg('이 브라우저의 저장 공간이 가득 차 새로 로그인할 수 없어요. 이 기기에 남은 로그인이 있어요 — 그만 쓰려면 아래 «로그아웃»을 눌러 주세요.', 'err'); $('go').disabled = true; outBtn(); return; }
+  if (!storageOk) { msg('이 브라우저는 사이트 데이터 저장이 막혀 있어 로그인할 수 없어요. 사파리·크롬 같은 일반 브라우저로 열거나, 설정에서 이 사이트의 쿠키·데이터 저장을 허용해 주세요(카카오톡에서 열었다면 «다른 브라우저로 열기»).', 'err'); $('go').disabled = true; return; }
+  let hasSession = false;
+  // 401로 돌아온 때도 남은 토큰으로 자동 이동하지 않는다(방금 받은 아이디를 그대로 보여 준다)
+  let unsureMode = pwPending || ['unsure', 'again', 'changed'].includes(qs.get('msg'));
+  async function goNext(token) {
+    if (!sameOwner()) { location.replace('login.html'); return; }
+    if (KIT.authGone() || ownerChanged) return;
+    outBtn(); watchOut();
+    $('id').value = $('pw').value = '';
+    msg('로그인했어요. 다음 화면을 확인하고 있어요. 그만 쓰려면 «로그아웃»을 눌러 주세요.');
+    const controller = new AbortController();
+    let timer, isAdmin, error;
+    try {
+      const job = (token ? KIT.pinned(token) : sb).rpc('is_admin');
+      ({ data: isAdmin, error } = await Promise.race([
+        job.abortSignal(controller.signal),
+        new Promise(ok => { timer = setTimeout(() => { ok({ error: true }); controller.abort(); }, 15000); }),
+      ]));
+    } catch (e) { error = true; }
+    finally { clearTimeout(timer); }
+    if (KIT.authGone() || ownerChanged || !sameOwner()) return;
+    if (error || typeof isAdmin !== 'boolean') {
+      // 로그인은 이미 된 상태다 — 그렇다고 밝히고 «로그아웃»도 둔다(로그인에 실패한 줄 알고 창을 닫으면 다음 사람이 들어갈 수 있어서).
+      //  입력한 비밀번호는 지우고(다음 사람이 그대로 누르지 않게), 빈 칸으로 «로그인»을 누르면 지금 로그인으로 다시 확인만 한다
+      $('id').value = $('pw').value = ''; hasSession = true; $('id').required = false; $('pw').required = false;
+      $('go').disabled = false; msg('로그인은 됐지만 연결이 잠깐 끊겨 다음 화면으로 못 갔어요. «로그인»을 다시 누르거나, 그만 쓰려면 아래 «로그아웃»을 눌러 주세요.', 'err');
+      return;
+    }
+    location.replace(isAdmin ? 'admin.html' : 'home.html');
+  }
+  // 다른 탭에서 로그아웃·다른 계정 로그인이 되면 이 화면을 새로 연다(남은 «로그인됨» 안내·입력값을 두지 않게)
+  //  (다른 탭의 토큰 갱신처럼 같은 사람의 로그인이 다시 적힌 것은 무시 — 로그아웃·다른 사람 로그인일 때만)
+  function watchOut(){
+    if (watchingOut) return; watchingOut = true;
+    window.addEventListener('storage', e => {
+      if (KIT.authGone()) return;
+      if (e.key === 'kit-logout-n' || ((e.key === 'kit-auth' || e.key === null) && !sameOwner())) { ownerChanged = true; $('id').value = ''; $('pw').value = ''; location.replace('login.html'); }
+    });
+  }
+  // 제출 처리는 먼저 붙여 둔다(이미 로그인된 상태에서 연결이 끊겨도 단추가 다시 시도하게)
+  $('form').onsubmit = async e => {
+    e.preventDefault();
+    if ($('go').disabled) return;
+    const id = $('id').value.trim(), pw = $('pw').value;
+    $('pw').value = '';
+    if (!id || !pw) {
+      // 이미 로그인됨 → 다시 확인만. 비밀번호가 바뀌었는지 모르는 채 왔으면(msg=unsure) 기존 로그인으로 넘기지 않는다 — 직접 로그인해 어느 비밀번호인지 확인
+      //  두 칸이 «모두» 비었을 때만 남은 로그인으로 계속한다 — 한 칸이라도 적었으면 새로 로그인하려는 것(다른 학생이 아이디만 적고 눌러 남의 계정으로 들어가지 않게)
+      if (hasSession && !unsureMode && !id && !pw) { $('go').disabled = true; msg('확인 중…'); goNext(); }
+      else msg(hasSession ? '새로 로그인하려면 아이디와 비밀번호를 모두 적어 주세요(이 기기에 남은 로그인으로 계속하려면 두 칸을 비우고 누르세요).' : '아이디와 비밀번호를 적어 주세요.', 'err');
+      return;
+    }
+    $('go').disabled = true; msg('확인 중…');
+    // 새 인증을 시도한 뒤에는 실패해도 이전 로그인으로 빈칸 재시도를 하지 않는다
+    hasSession = false;
+    $('id').required = $('pw').required = true;
+    const email = id.includes('@') ? id : loginEmail(id);   // @ 가 있으면 선생님(이메일), 없으면 학생 아이디
+    // 이전 로그인 정리와 새 로그인 저장만 잠근다. 통신은 저장하지 않는 임시 클라이언트로 한다
+    // 로그인을 누른 뒤 다른 탭에서 «로그아웃»을 눌렀으면(그 탭은 닫혔을 수 있음) 늦게 끝난 이 로그인은 넣지 않는다
+    let t0 = KIT.logoutMark();                    // 누를 때의 로그아웃 표시(기기 시계가 아닌 번호로 비교)
+    const current = () => !ownerChanged && !KIT.authGone() && sameOwner() && KIT.logoutMark() === t0;
+    const attempt = async () => {
+      let prevToken = '';
+      const early = await KIT.timed(signal => KIT.authLock(() => {
+      if (signal.aborted || !current()) return { late: true };
+      if (owner.uid || oldAuth) {
+        // 이전 로그인을 이 기기에서 끝낸 뒤에만 새 계정으로 들어간다
+        const prevSid = owner.sid;
+        try {
+          const prev = JSON.parse(localStorage.getItem('kit-auth') || 'null');
+          prevToken = (prev && prev.access_token) || '';
+        } catch (e) {}
+        if (!current()) return { late: true };
+        try { localStorage.removeItem('kit-auth'); } catch (e) {}
+        if (KIT.logoutMark() !== t0) return { late: true };
+        if (KIT.storedUid() || localStorage.getItem('kit-auth')) {
+          outBtn();
+          return { error: { message: '이전 로그인을 끝내지 못했어요. 아래 «로그아웃»을 누른 뒤 다시 로그인해 주세요.' } };
+        }
+        KIT.dropPending();
+        oldAuth = false;
+        if ($('outNow')) $('outNow').remove();
+        // 이전 탭에서 진행 중이던 자동 재로그인도 이 로그인 뒤에 들어오지 않게 한다
+        try {
+          if (prevSid) localStorage.setItem('kit-logout-sid', prevSid);
+          localStorage.setItem('kit-logout-n', KIT.randomName());
+          t0 = KIT.logoutMark();
+        } catch (e) {
+          owner = readOwner();
+          return { error: { message: '로그아웃 표시를 저장하지 못했어요. 브라우저의 저장 공간을 확인하고 다시 로그인해 주세요.' } };
+        }
+        owner = readOwner();
+      }
+      }));
+      if (prevToken) {
+        const out = await KIT.revokeSession(prevToken, 'local');
+        if (!early && (!out || (!out.ok && ![401, 403, 404].includes(out.status)))) return { error: { message: '이전 로그인이 끝났는지 확인하지 못했어요. 인터넷 연결을 확인하고 다시 로그인해 주세요.' } };
+      }
+      if (early) return early;
+      if (!current()) return { late: true };
+      return KIT.timed(async signal => {
+        const tmp = KIT.temporary(signal);
+        const r = await tmp.auth.signInWithPassword({ email, password: pw });
+        if (r.error) return r;
+        const next = r.data && r.data.session, user = r.data && r.data.user;
+        const sid = next && KIT.sidOf(next.access_token);
+        if (!sid || !next.refresh_token || !user || !next.user || user.id !== next.user.id) throw new Error('session');
+        let installed = false;
+        try {
+          if (signal.aborted || !current()) return { late: true };
+          return await KIT.authLock(() => {
+            if (signal.aborted || !current() || KIT.storedUid() || KIT.storedSid()) return { late: true };
+            try { localStorage.setItem('kit-auth', JSON.stringify(next)); }
+            catch (e) { return { error: { message: '로그인을 저장하지 못했어요. 브라우저의 저장 공간을 확인해 주세요.' } }; }
+            const mine = () => KIT.storedUid() === user.id && KIT.storedSid() === sid;
+            if (signal.aborted || ownerChanged || KIT.authGone() || KIT.logoutMark() !== t0 || !mine()) {
+              if (mine()) { try { localStorage.removeItem('kit-auth'); } catch (e) {} }
+              return { late: true };
+            }
+            owner = { uid: user.id, sid, mark: t0 };
+            installed = true;
+            return r;
+          });
+        } finally { if (!installed) KIT.revokeSession(next.access_token, 'local'); }
+      }, 20000);
+    };
+    const { error, late, data: sd } = await attempt().catch(() => ({ error: { message: '연결이 끊겼어요. 인터넷 연결을 확인하고 다시 로그인해 주세요.' } }));
+    if (KIT.authGone() || ownerChanged || !$('go')) return;
+    $('pw').value = '';
+    if (late) { owner = readOwner(); oldAuth = !!owner.uid; if (oldAuth) outBtn(); $('id').value = ''; $('pw').value = ''; $('go').disabled = false; msg('로그인하는 사이 이 기기의 로그인이 바뀌었어요. 계속 쓰려면 다시 로그인해 주세요.', 'err'); return; }
+    if (error) {
+      $('go').disabled = false;
+      msg(/invalid/i.test(error.message) ? '아이디나 비밀번호가 맞지 않아요.'
+        : (error.status === 429 || /rate|too many/i.test(error.message)) ? '지금 같은 인터넷(와이파이)에서 로그인하는 사람이 많아요. 1~2분 뒤 다시 해 주세요. 자주 그러면 선생님께 말씀해 주세요.'
+        : /[가-힣]/.test(error.message || '') ? error.message : '로그인하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.', 'err');
+      return;
+    }
+    // 로그인이 이 브라우저에 실제로 저장됐는지 본다(저장 공간이 거의 없으면 SDK 가 메모리에만 두어 다음 화면에서 풀림)
+    const uidNew = sd && sd.user && sd.user.id;
+    if (!uidNew || !sameOwner()) {
+      if (KIT.storedUid() || KIT.logoutMark() !== t0) { location.replace('login.html'); return; }
+      $('pw').value = ''; $('go').disabled = false;
+      msg('이 브라우저에 로그인을 저장하지 못했어요(저장 공간이 가득 찼거나 데이터 저장이 막혀 있어요). 브라우저의 사이트 데이터를 정리하거나 다른 브라우저로 열어 주세요.', 'err');
+      if (oldAuth) outBtn();
+      return;
+    }
+    owner = { uid: uidNew, sid: KIT.sidOf(sd.session.access_token), mark: t0 };
+    if (!sameOwner()) { location.replace('login.html'); return; }
+    unsureMode = false;                           // 직접 로그인에 성공했으니 조회만 다시 할 수 있다
+    KIT.dropPending();                              // 이 탭에 남은 다른 로그인의 «올리다 만 질문» 원문은 지운다
+    goNext(sd.session.access_token);
+  };
+  watchOut();                                     // 처음부터 다른 탭의 로그인·로그아웃을 지켜본다(입력 중인 아이디·비밀번호를 남기지 않게)
+  if (owner.uid) outBtn();
+  const gs = await KIT.timed(() => sb.auth.getSession()).catch(e => ({ data: {}, error: e }));
+  if (KIT.authGone()) return;
+  const data = gs.data || {};
+  // 이 창에서 만료된 로그인을 자동으로 지우면 storage 알림이 오지 않는다
+  const now = readOwner();
+  if (ownerChanged || now.mark !== owner.mark) { location.replace('login.html'); return; }
+  if (!data.session && !now.uid && !now.sid) {
+    try { oldAuth = !!localStorage.getItem('kit-auth'); } catch (e) {}
+    if (!oldAuth) { owner = now; if ($('outNow')) $('outNow').remove(); }
+  }
+  if (!sameOwner()) { location.replace('login.html'); return; }
+  // 로그인 갱신이 연결 문제로 실패(저장된 로그인은 남음) — «로그인 안 됨»처럼 두지 않고 그렇다고 알리고 «로그아웃»을 둔다
+  //  연결 오류가 없어도 저장된 로그인을 읽지 못했으면(저장 공간 부족으로 SDK 가 메모리 저장으로 바뀜 등) 같은 안내를 둔다
+  if (!data.session && KIT.storedUid()) {
+    msg(gs.error ? '이 기기에 로그인이 남아 있는데 연결이 끊겨 확인하지 못했어요. 인터넷 연결을 확인하고 새로 고치거나, 그만 쓰려면 아래 «로그아웃»을 눌러 주세요.'
+                 : '이 기기에 남은 로그인 정보를 읽지 못했어요(저장 공간이 가득 찼을 수 있어요). 그만 쓰려면 아래 «로그아웃»을 눌러 주세요.', 'err');
+    outBtn(); watchOut(); $('go').disabled = false; return;
+  }
+  KIT.dropPending(data.session && data.session.user ? data.session.user.id : '');   // 지금 로그인한 사람 것이 아닌 «올리다 만 질문» 원문은 지운다
+  if (data.session) {
+    hasSession = true;
+    // 비밀번호가 바뀌었는지 모르는 채 왔으면 바로 넘기지 않는다(안내를 읽고 새 비밀번호·원래 비밀번호 중 하나로 직접 로그인 — 칸은 필수 그대로)
+    //  다만 기존 로그인이 이 기기에 남아 있다고 알리고 «로그아웃»을 둔다(로그아웃된 줄 알고 떠나지 않게)
+    if (unsureMode) { $('go').disabled = false; $('msg').textContent += ' (이 기기에는 아직 로그인이 남아 있어요 — 그만 쓰려면 아래 «로그아웃»을 눌러 주세요.)'; outBtn(); return; }
+    $('id').required = false; $('pw').required = false;
+    return goNext();
+  }
+  KIT.dropPending();                              // 로그인이 없으면 이 탭에 남은 «올리다 만 질문» 원문을 지운다
+  $('go').disabled = false;                       // 로그인 코드가 준비된 뒤에만 단추가 눌린다
+})();
+</script>
+</body>
+</html>

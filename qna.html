@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>질의응답</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+.layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px;align-items:start}
+#list{min-width:0}   /* 긴 수식이 목록·화면 폭을 늘리지 않게(수식 칸 안에서만 가로로 밀림) */
+.write{position:sticky;top:76px}
+.write h2{font-size:18px;font-weight:800;margin-bottom:6px}
+.write .notice{font-size:13.5px;color:var(--muted);background:var(--bg);border-radius:10px;padding:10px 12px;margin-bottom:10px;line-height:1.6}
+.pics{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pic{position:relative}
+.pic img{width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.pic button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;border:none;background:var(--ink);color:#fff;font-size:14px;cursor:pointer;line-height:1}
+.filebtn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.filebtn input{display:none}
+#draftDrop[hidden]{display:none!important}
+.wrow{display:flex;align-items:center;justify-content:space-between;margin-top:10px;gap:8px}
+.count{font-size:13px;color:var(--muted)}
+.write .btn.primary{width:100%;margin-top:12px;padding:12px}
+.del{margin-left:auto;background:none;border:none;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:13px}
+@media(max-width:820px){.layout{grid-template-columns:minmax(0,1fr)}.write{position:static}}
+</style>
+</head>
+<body>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/common.js"></script>
+
+<div class="wrap">
+  <h1 class="page">질의응답</h1>
+  <p class="sub" id="pageSub"></p>
+  <div class="tabs" id="tabs"></div>
+  <div class="layout">
+    <div class="card write" id="write">
+      <h2>질문하기 <span id="writeCls" style="color:var(--brand)"></span></h2>
+      <p class="notice" id="notice"></p>
+      <textarea class="in" id="body" maxlength="6000" autocomplete="off" disabled placeholder="교재·쪽·번호와 어디서 막혔는지 적어 주세요"></textarea>
+      <div class="pics" id="pics"></div>
+      <div class="wrow">
+        <label class="btn small filebtn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>사진 넣기<input type="file" id="file" accept="image/*" multiple disabled></label>
+        <span class="count" id="count">0 / 3000</span>
+      </div>
+      <button class="btn primary" id="send" disabled>질문 올리기</button>
+      <button class="btn small" type="button" id="draftDrop" hidden>작성 중인 글 버리기</button>
+      <div class="msg" id="msg"></div>
+      <div id="oldBox" style="display:none;margin-top:6px"></div>
+    </div>
+    <div id="list"><div class="empty">불러오는 중…</div></div>
+  </div>
+</div>
+<div class="zoom" id="zoom"><img id="zoomImg" alt=""></div>
+
+<script>
+(async function(){
+  const { C, sb, $, esc, fmt, header, setTitle, requireLogin, renderMath, shrinkImage, signUrls, logout, randomName } = KIT;
+  const BUCKET = 'qna-images', MAX_PICS = 3;
+  // 로그인 확인을 기다리기 «전에» 떠날 때 질문 칸을 비우게 걸어 둔다(브라우저가 방문 기록에서 입력값을 되살리지 않게 — 칸은 준비될 때까지 잠겨 있다)
+  window.addEventListener('pagehide', () => { if ($('body')) $('body').value = ''; });
+  let stale = false, busy = false;
+  function lockDraft(on){
+    busy = on || stale;
+    if ($('send')) $('file').disabled = $('send').disabled = $('body').readOnly = busy;
+  }
+  function sessionChanged(){
+    if (stale || KIT.authGone()) return;
+    stale = true; lockDraft(true);
+    const note = '다른 탭에서 다시 로그인했어요. 작성 중인 글은 그대로 두었어요. 글을 복사해 두고 새로 고쳐 주세요. 사진은 다시 골라 주세요.';
+    if ($('pageSub')) $('pageSub').textContent = note;
+    if ($('msg')) { $('msg').textContent = note; $('msg').className = 'msg err'; }
+    if ($('oldBox')) { $('oldBox').innerHTML = ''; $('oldBox').style.display = 'none'; }
+  }
+  if (KIT.loginUnavailable()) return;
+  KIT.loginBar();
+  const ctx = await requireLogin('any', sessionChanged);
+  if (KIT.authGone()) return;
+  $('hOut').insertAdjacentHTML('beforebegin', ctx.isAdmin ? '<a class="btn small" href="admin.html#qna">답변 화면</a>' : '<a class="btn small" href="home.html">← 내 화면</a>');
+  $('hOut').onclick = logout;
+  setTitle('질의응답');
+  if (!stale) $('pageSub').textContent = '같은 반 친구들의 질문과 답변도 볼 수 있어요. 글쓴이 이름은 보이지 않아요.';
+  $('notice').innerHTML = esc(C.SUBJECT) + ' 공부 질문만 받아요 · 이름은 안 보여요 · 사진 ' + MAX_PICS + '장까지<br>수식은 $x^2$ 처럼 써도 돼요.';
+
+  let draftCls = null, draftName;
+  let classes = [], cur = null, picked = [], preparing = 0, lastTry = null, resuming = false;
+  // 올라갔는지 모르는 질문(응답만 끊김): 요청 번호·반·글·사진 경로를 이 탭의 세션 저장소에 둔다(탭을 닫으면 사라짐)
+  // 새 질문과 지난 질문의 확인·복구 모두 이 화면을 연 로그인으로만 한다
+  const sid0 = KIT.sidOf(ctx.session.access_token), lm0 = KIT.logoutMark();
+  const stillMe = () => {
+    if (stale || KIT.authGone() || KIT.storedUid() !== ctx.session.user.id || KIT.logoutMark() !== lm0) return false;
+    if (KIT.storedSid() !== sid0) { sessionChanged(); return false; }
+    return true;
+  };
+  const fresh = p => !!(p && p.at && Date.now() - p.at < 3600e3);
+  let rawT = null;
+  const PEND_KEY = 'qna_pending_' + ctx.session.user.id;
+  // 이 탭에 남은 다른 계정의 기록은 지운다(공용 컴퓨터에서 계정이 바뀐 탭)
+  try { for (let i = sessionStorage.length - 1; i >= 0; i--) { const k = sessionStorage.key(i); if (k && k.indexOf('qna_pending_') === 0 && k.indexOf(PEND_KEY) !== 0) sessionStorage.removeItem(k); } } catch (e) {}
+  // 올라가지 않은 것으로 확인된 지난 글(그 사이 새 글을 쓰고 있어 칸에 다시 넣지 못한 것) — 학생이 «다시 넣기»나 «버리기»를 누를 때까지(한 시간) 둔다
+  //  여러 개를 요청 번호별로 둔다(앞 글을 꺼내기 전에 다음 글도 실패해도 덮어쓰지 않게) — 최대 5개, 저마다 한 시간
+  const OLD_KEY = PEND_KEY + '_old';
+  // 질문 한도는 학생별로 한국 날짜가 바뀔 때까지 다른 탭에서도 지킨다
+  const LIMIT_KEY = 'qna_limit_' + ctx.session.user.id;
+  // 기기 시계로는 한도 소진일을 정하지 않는다
+  let checkedDay = '';
+  async function serverDay(){
+    const r = await KIT.readPage((pc, signal) => pc.rpc('kit_today').abortSignal(signal)).catch(() => null);
+    checkedDay = r && !r.error && typeof r.data === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.data) ? r.data : '';
+    return checkedDay;
+  }
+  const limitNote = '오늘 질문 10개를 모두 올렸어요. 한국 시간 자정부터 다시 올릴 수 있어요.';
+  let fullDay = '';
+  function limitDay(){
+    try {
+      const day = localStorage.getItem(LIMIT_KEY);
+      if (day && /^\d{4}-\d{2}-\d{2}$/.test(day) && day > fullDay) fullDay = day;
+    } catch (e) {}
+    return fullDay;
+  }
+  function postLimited(day = checkedDay){ return !!day && limitDay() === day; }
+  async function checkLimit(){
+    if (!limitDay()) return false;
+    return postLimited(await serverDay());
+  }
+  function warnLimit(){ setMsg(limitNote + ' 글은 그대로 두었어요.' + photoNotice(), 'err'); }
+  // 게시 요청 전의 글은 미확인 요청 번호와 따로 둔다. 지금 쓰는 글은 지난 글 목록에서 감춘다
+  let draftId = 'draft-' + randomName();
+  let draftSaved = false, uncertainPics = 0, photoBatches = [];
+  const recoveredBatches = new Set();
+  // 줄인 사진의 내용과 순서를 대조한다. 지문을 못 만들면 이 화면에서 같은 사진일 때만 번호를 이어 쓴다
+  async function photoKey(p){
+    if (p.key) return p.key;
+    try {
+      const hash = await crypto.subtle.digest('SHA-256', await p.blob.arrayBuffer());
+      p.key = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
+    } catch (e) { p.key = 'local-' + randomName(); }
+    return p.key;
+  }
+  let noClassOld = false, rawOn = false;   // 반이 없는 학생 화면(지난 글은 보기·버리기만) · 보관 못 한 원문을 보여 주는 중
+  const oldAll = () => {
+    if (!stillMe()) return [];
+    let a = []; try { a = JSON.parse(sessionStorage.getItem(OLD_KEY) || '[]'); } catch (e) {}
+    if (!Array.isArray(a)) a = a && a.body ? [a] : [];       // 옛 판(한 개짜리) 기록도 읽는다
+    const live = a.filter(v => fresh(v) && (v.body || (v.active && v.body === '')));
+    if (live.length !== a.length) { try { live.length ? sessionStorage.setItem(OLD_KEY, JSON.stringify(live)) : sessionStorage.removeItem(OLD_KEY); } catch (e) {} }
+    return live;
+  };
+  // 게시 여부를 확인하기 전에는 해당 원본을 «올라가지 않은 글»로 보여 주지 않는다
+  function draftChanged(v, p){
+    // 같은 수의 사진으로 바꾼 경우도 구별한다. 옛 저장본은 edited 표시를 따른다
+    return v.cls !== p.cls || v.body.trim() !== p.body || (v.pics || 0) !== (p.paths || []).length || !!(v.pics && (v.picsChanged ?? v.edited));
+  }
+  function availableDrafts(){
+    const p = pendGet();
+    return oldAll().filter(v => v.req !== draftId && (!p || p.draftId !== v.req || draftChanged(v, p)));
+  }
+  // 적고 다시 읽어 확인한다(못 적으면 false — 부른 쪽이 원래 임시 기록을 지우지 않는다)
+  const oldAdd = v => { if (!stillMe() || !fresh(v)) return false; try { const a = oldAll().filter(x => x.req !== v.req); a.push(v); const s = JSON.stringify(a.filter(x => x.req !== draftId).slice(-5).concat(a.filter(x => x.req === draftId))); sessionStorage.setItem(OLD_KEY, s); return sessionStorage.getItem(OLD_KEY) === s; } catch (e) { return false; } };
+  const oldDel = req => { if (!stillMe()) return; try { const a = oldAll().filter(x => x.req !== req); a.length ? sessionStorage.setItem(OLD_KEY, JSON.stringify(a)) : sessionStorage.removeItem(OLD_KEY); } catch (e) {} };
+  function trackDraft(on){
+    draftSaved = on;
+    if ($('draftDrop')) $('draftDrop').hidden = !on || noClassOld;
+  }
+  function forgetDraft(){
+    if (draftSaved) oldDel(draftId);
+    uncertainPics = 0; photoBatches = []; recoveredBatches.clear();
+    trackDraft(false);
+    draftId = 'draft-' + randomName();
+  }
+  // 확인할 요청의 원본은 그대로 두고 작성 중인 글만 고친다. 처음 보관한 시각은 지킨다
+  function syncDraft(photos){
+    if (!draftSaved || !stillMe()) return;
+    const v = oldAll().find(x => x.req === draftId);
+    if (!v) { trackDraft(false); return; }
+    const p = pendGet();
+    const next = { ...v, active: true, body: bodyText(), cls: draftCls || v.cls, clsName: draftCls ? draftName : v.clsName, pics: photos ? picked.length : v.pics };
+    next.uncertainPics = uncertainPics;
+    next.photoBatches = photoBatches;
+    if (p && p.draftId === draftId) {
+      next.picsChanged = !!(photos || (v.picsChanged ?? v.edited));
+      next.edited = draftChanged(next, p);
+    }
+    if (oldAdd(next)) return true;
+    setMsg('고친 글을 저장하지 못했어요. 화면을 떠나기 전에 글을 복사해 두세요.', 'err');
+  }
+  // 저장본의 번호와 보관 기한을 이어 쓴다. 칸을 채우는 동안에는 사진 수를 바꾸지 않는다
+  function restoreDraft(v){
+    trackDraft(false);
+    draftId = v.req;
+    uncertainPics = Number(v.uncertainPics) || 0;
+    photoBatches = Array.isArray(v.photoBatches) ? v.photoBatches : [];
+    recoveredBatches.clear();
+    photoBatches.forEach(b => { if (b.ok && !b.closed) recoveredBatches.add(b.req); });
+    const b = $('body');
+    b.value = v.body; b.oninput();
+    if (hasDraft()) setDraftClass(v.cls, v.clsName);
+    else setDraftClass(null);
+    renderTabs();
+    trackDraft(true); showOld();
+  }
+  // 아직 게시 요청에 넘기지 않은 사진 자리만 놓아준다
+  function releaseDraftPics(pics, keepSlots){
+    const paths = pics.map(p => p.path).filter(Boolean);
+    if (!keepSlots) pics.forEach(p => { if (p.slot) { paths.push(p.slot.path); delete p.slot; } });
+    pics.forEach(p => { delete p.path; delete p.reservedAt; delete p.reservedClass; });
+    if (paths.length) dropPics(paths);
+  }
+  function validPic(p, now){
+    return Number.isFinite(p.reservedAt) && p.reservedAt <= now && now - p.reservedAt < 3600e3;
+  }
+  function expireDraftPics(pics){
+    const now = Date.now(), expired = pics.filter(p => p.path && !validPic(p, now));
+    pics.forEach(p => {
+      if (p.slot && !validPic(p.slot, now)) { releaseDraftPics([p.slot]); delete p.slot; }
+    });
+    if (expired.length) releaseDraftPics(expired, true);
+    return expired.length;
+  }
+  function photoNotice(){
+    const n = picked.reduce((n, p) => n + Number(!!p.path) + Number(!!p.slot), 0);
+    const used = photoBatches.reduce((sum, b) => sum + (b.ok ? b.n : 0), 0);
+    const missing = Math.max(0, used - n);
+    const spent = missing ? '\n이 글에 예약했던 사진 ' + missing + '장은 이미 예약한 날의 30장 한도에 포함됐어요. 같은 반에서 같은 사진을 같은 순서로 다시 고르면 남아 있는 예약부터 확인해요. 다시 쓸 수 없으면 새 예약에 한도를 더 써요.' : '';
+    const unknown = uncertainPics ? '\n사진 ' + uncertainPics + '장의 예약 결과를 확인하지 못했어요. 이미 하루 30장 한도에 포함됐을 수 있어요. 같은 반에서 같은 사진 묶음은 기존 번호로 다시 확인해요. 새로 예약하면 한도를 더 쓸 수 있어요.' : '';
+    return spent + unknown + (n ? '\n사진 ' + n + '장은 이미 하루 30장 한도에 포함됐어요. 취소해도 한도는 돌아오지 않아요. 같은 반에서는 예약한 때부터 한 시간 동안 다시 쓸 수 있어요. 반을 옮기거나 기한이 지나면 해당 사진을 다시 예약해서 하루 한도를 더 써요.' : '');
+  }
+  function setDraftClass(id, name){
+    // 반을 옮겨도 원본은 보관한다. 올릴 때 다른 반에 예약한 사진만 다시 올린다
+    draftCls = id;
+    draftName = name === undefined ? (classes.find(c => c.id === id) || {}).name : name;
+    syncDraft();
+  }
+  function showOld(){
+    if (rawOn || !stillMe()) return;
+    if (draftSaved && !oldAll().some(v => v.req === draftId)) trackDraft(false);
+    const all = availableDrafts(), v = all[0], box = $('oldBox');
+    if (!v) { box.style.display = 'none'; box.innerHTML = ''; return; }
+    if (noClassOld) {
+      // 반이 없어 다시 올릴 수 없다 — 원문 전체를 읽기 전용으로 보여 주고 버리기만
+      box.style.display = '';
+      box.innerHTML = '<span class="sub">올라가지 않은 지난 글이에요(지금은 새 질문을 올릴 수 없어요 — 필요하면 복사해 두세요)</span><textarea class="in" readonly style="min-height:120px"></textarea><button class="btn small" id="oldDrop">버리기</button>';
+      box.querySelector('textarea').value = v.body;
+      $('oldDrop').onclick = () => { oldDel(v.req); showOld(); };
+      return;
+    }
+    box.style.display = '';
+    box.innerHTML = '<span class="sub">올라가지 않은 지난 글이 있어요' + (all.length > 1 ? '(' + all.length + '개 중 첫째)' : '') + ': «' + esc(v.body.length > 60 ? v.body.slice(0, 60) + '…' : v.body) + '» </span><button class="btn small" id="oldPut">지난 글 다시 넣기</button> <button class="btn small" id="oldDrop">버리기</button>';
+    $('oldPut').onclick = () => {
+      if (busy) return;
+      const w = oldAll().find(x => x.req === v.req);          // 누른 그때 다시 읽는다(한 시간이 지났으면 꺼내지 않음)
+      if (!w) { setMsg('한 시간이 지나 지난 글을 지웠어요.', 'err'); showOld(); return; }
+      if (preparing) { setMsg('사진을 준비하고 있어요. 준비가 끝난 뒤 다시 눌러 주세요.', 'err'); return; }
+      // 지금 고른 사진은 지난 글(다른 반일 수 있음)에 자동으로 붙이지 않는다 — 빼도 되는지 묻는다
+      if ((bodyEl.value.trim() || picked.length) && !confirm('지금 쓰고 있는 글' + (picked.length ? '과 고른 사진 ' + picked.length + '장' : '') + '을 지난 글로 바꿀까요? 지금 글' + (picked.length ? '·사진' : '') + '은 사라져요.')) return;
+      // 원래 반에 지금 다니지 않으면 다른 반에 저절로 넣지 않는다 — 어느 반 칸에 넣는지 먼저 묻는다
+      //  넣을 반(dest)을 먼저 정해 두고, 사진·글을 바꾼 «뒤에» 그 반으로 되돌린다(사진 비우기·글 넣기가 쓰던 반을 바꾸므로)
+      const wc = classes.find(x => x.id === w.cls), dest = wc ? w.cls : target(), tc = classes.find(x => x.id === dest);
+      if (!wc && !confirm('이 글을 썼던 반에는 지금 다니지 않아요. «' + (tc ? tc.name : '') + '» 반 질문 칸에 넣을까요?')) return;
+      if (!stillMe() || !fresh(w)) { showOld(); return; }
+      const next = { ...w, active: true, cls: dest, clsName: wc ? w.clsName : (tc && tc.name) };
+      if (!oldAdd(next)) { setMsg('지난 글을 저장하지 못했어요. 저장 공간을 확인하고 다시 눌러 주세요.', 'err'); return; }
+      forgetDraft(); lastTry = null;
+      releaseDraftPics(picked);
+      picked.forEach(p => URL.revokeObjectURL(p.url)); picked = []; drawPics();
+      restoreDraft(next);
+      setMsg('지난 글을 다시 넣었어요' + (w.pics ? '(사진은 다시 골라 주세요)' : '') + '. ' + (postLimited() ? limitNote : '반을 확인하고 올려 주세요.') + photoNotice(), uncertainPics || postLimited() ? 'err' : 'ok');
+    };
+    $('oldDrop').onclick = () => { oldDel(v.req); showOld(); };
+  }
+  let posted = null, waiting = null;
+  // 같은 화면에 남은 사진만 원래 요청·경로와 대조한다. 사진을 빼면 원본을 따로 붙잡지 않는다
+  const pendingPics = new WeakMap();
+  function reclaimPics(req, paths, pc){
+    const left = new Set(paths), now = Date.now();
+    for (const p of picked) {
+      const ref = pendingPics.get(p);
+      if (!ref || ref.req !== req) continue;
+      pendingPics.delete(p);
+      if (!p.path && validPic(p, now) && left.delete(ref.path)) p.path = ref.path;
+    }
+    return dropPics([...left], pc);
+  }
+  // 원문은 한 시간만 두고, 미확인 요청 번호는 사진을 다시 골라도 잃지 않는다
+  const pendGet = () => {
+    if (!stillMe()) return null;
+    try {
+      const v = JSON.parse(sessionStorage.getItem(PEND_KEY) || 'null');
+      if (v && v.req) {
+        waiting = { req: v.req, at: v.at };
+        if (fresh(v) && v.body) return v;
+        if (v.body || v.paths) KIT.dropPending(ctx.session.user.id);
+      }
+    } catch (e) {}
+    return waiting;
+  };
+  setInterval(() => { showOld(); pendGet(); }, 60e3);
+  // 적고 다시 읽어 확인한다(저장 공간이 막혔으면 false)
+  const pendSet = v => { if (v && (!stillMe() || !fresh(v))) return false; try { if (!v) { sessionStorage.removeItem(PEND_KEY); waiting = null; return true; } const s = JSON.stringify(v); sessionStorage.setItem(PEND_KEY, s); if (sessionStorage.getItem(PEND_KEY) !== s) return false; waiting = { req: v.req, at: v.at }; return true; } catch (e) { return false; } };
+  // 그 요청 번호의 기록일 때만 지운다(옛 질문 확인 응답이 새 질문의 기록을 지우지 않게)
+  const pendClear = req => { if (!stillMe()) return; const v = pendGet(); if (!v || v.req === req) pendSet(null); };
+  function canRecover(p){
+    if (!stillMe()) return false;
+    if (fresh(p)) return true;
+    KIT.dropPending(ctx.session.user.id);
+    setMsg('한 시간이 지나 지난 글의 원문을 지웠어요.', 'err'); return false;
+  }
+  // 지난 요청은 확인하고 번호만 닫는다. 기다리는 동안 로그아웃했거나 보관 기한이 지나면 원문을 되살리지 않는다
+  async function readPending(p){
+    if (!stillMe()) return null;
+    const pc = await pin();
+    if (!stillMe()) return null;
+    // 로그인 갱신 실패도 결과 미확인이다. 원문 기한과 관계없이 번호를 지킨다
+    let r = { error: true };
+    try { if (pc) r = await pc.rpc('qna_req_check', { p_req: p.req, p_burn: true }); } catch (e) { r = { error: e }; }
+    if (!stillMe()) return null;
+    if (r.error || !['ok', 'gone', 'none'].includes(r.data)) {
+      if (!fresh(p) || !p.body) { KIT.dropPending(ctx.session.user.id); setMsg('지난 글은 보관 기한이 지나 지웠어요. 올라갔는지 아직 확인하지 못했어요. 인터넷이 연결되면 새로 고쳐 주세요.', 'err'); return null; }
+      return { error: true };
+    }
+    // 요청 원본과 연결된 작성본이 있으면 고친 반·글·사진 수를 우선한다
+    let revised = null;
+    if (p.draftId && fresh(p) && p.body) {
+      const v = oldAll().find(x => x.req === p.draftId);
+      if (r.data === 'none') {
+        // 번호가 닫힌 뒤 사진 정리를 기다리다 화면을 떠나도 작성본은 남는다
+        pendClear(p.req);
+        if (lastTry && lastTry.req === p.req) lastTry = null;
+        reclaimPics(p.req, p.paths || [], pc);
+        if (!v) { showOld(); setMsg('지난 질문은 올라가지 않았어요. 보관 중인 작성본이 없어요.', 'err'); return null; }
+        const orig = classes.find(c => c.id === v.cls);
+        if (!noClassOld && orig && v.req !== draftId && !draftSaved && !hasDraft()) restoreDraft(v);
+        showOld();
+        const inForm = !noClassOld && v.req === draftId;
+        setMsg('지난 질문은 올라가지 않았어요. ' + (inForm ? '작성 중인 글을 그대로 두었어요.' + (v.pics && !picked.length ? ' 사진은 다시 골라 주세요.' : '') + ' 반과 내용을 확인하고 올려 주세요.' : '아래에서 지난 글을 확인해 주세요.') + (inForm ? photoNotice() : ''), 'err');
+        return null;
+      }
+      // 이미 처리된 요청의 원본만 정리한다. 그 뒤 고친 별도 작성본은 지킨다
+      if (v && draftChanged(v, p)) revised = v;
+      else if (v) {
+        if (v.req === draftId) forgetDraft(); else oldDel(v.req);
+      }
+    }
+    if (r.data === 'ok' && fresh(p) && p.body) {
+      const form = !noClassOld && oldAll().find(v => v.req === draftId);
+      const w = form || revised;
+      if (w) {
+        // 지난 요청의 성공 안내와 고친 작성본의 복구 안내를 함께 남긴다
+        pendClear(p.req);
+        if (lastTry && lastTry.req === p.req) lastTry = null;
+        const where = p.clsName ? '«' + p.clsName + '» 반에 ' : '';
+        let note = '지난번 질문은 ' + where + '이미 올라가 있어요.';
+        if (form) {
+          note += ' 지금 질문 칸에 있는 작성본은 올리지 않았어요.';
+          if (w.pics && !picked.length) note += ' 사진은 다시 골라 주세요.';
+          note += ' 반과 내용을 확인해 주세요.';
+        } else note += ' 고친 작성본은 올리지 않았어요. 아래에서 지난 글을 확인해 주세요.';
+        if (!noClassOld) { posted = { cls: p.cls, body: p.body, req: p.req }; loadList(); }
+        showOld(); setMsg(note + (form ? photoNotice() : ''), 'err'); return null;
+      }
+    }
+    if (r.data === 'none') {
+      await reclaimPics(p.req, p.paths || [], pc);
+      if (!stillMe()) return null;
+    }
+    if (!fresh(p) || !p.body) {
+      // 원문이 없어 같은 글인지 비교할 수 없으면 새 번호를 만들기 전에 한 번 더 묻는다
+      pendClear(p.req);
+      if (lastTry && lastTry.req === p.req) lastTry = null;
+      const tooOld = !p.at || Date.now() - p.at > TRY_TTL;
+      if (r.data === 'ok' || tooOld) posted = { unknown: true, req: r.data === 'ok' ? p.req : null };
+      const note = r.data === 'ok' ? '지난 질문은 이미 올라가 있어요.' : tooOld ? '오래된 요청이라 예전에 올라갔는지 확실히 알 수 없어요.' : r.data === 'gone' ? '지난 질문은 지워졌거나 요청 번호가 이미 닫혔어요.' : '지난 질문은 올라가지 않아 요청 번호를 닫았어요.';
+      setMsg(note + ' 한 시간이 지나 지난 글의 원문은 지웠어요.' + (noClassOld ? '' : ' 작성 중인 글은 그대로 두었어요.'), r.data === 'ok' ? 'ok' : 'err');
+      if (!noClassOld && r.data === 'ok') loadList();
+      return null;
+    }
+    return r;
+  }
+  // 다시 보내기 기억(lastTry): 서버가 요청 번호를 사흘 남기므로 이틀까지는 같은 번호로 확인한다(그 사이 지워진 질문은 서버가 «gone»으로 알려 되살리지 않음).
+  //  더 오래되면 자동으로 새 번호를 만들지 않고 학생에게 묻는다
+  const TRY_TTL = 2 * 864e5;
+  const classDb = KIT.pinned(ctx.session.access_token);
+  const cr = await KIT.timed(signal => (ctx.isAdmin
+    ? classDb.from('classes').select('id,name').order('sort_order').order('name')
+    : classDb.from('class_members').select('class_id, classes(id,name)').eq('student_id', ctx.me.id)
+  ).abortSignal(signal)).catch(error => ({ error }));
+  if (!stillMe()) return;
+  if (cr.error) {
+    $('list').innerHTML = '<div class="empty">반 정보를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.<br><button class="btn small" type="button" id="retryClasses">반 목록 다시 읽기</button></div>';
+    $('retryClasses').onclick = () => { if (stillMe()) location.reload(); };
+  } else if (ctx.isAdmin) { classes = cr.data || []; $('write').style.display = 'none'; }
+  else classes = (cr.data || []).filter(x => x.classes).map(x => x.classes);
+  // 사이트 데이터 저장이 막힌 브라우저(사생활 보호 등)에서도 멈추지 않게
+  const ssGet = k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
+  const ssSet = (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) {} };
+  if (!ctx.isAdmin && limitDay()) await serverDay();
+  if (!stillMe()) return;
+  const saved = ssGet('qna_class');
+  cur = (classes.find(c => c.id === saved) || classes[0] || {}).id || null;
+  if (!cur) {
+    $('write').style.display = 'none';
+    if (!cr.error) $('list').innerHTML = '<div class="empty">아직 반이 정해지지 않았어요. 선생님께 말씀해 주세요.</div>';
+    // 반이 없어도 올리다 끊긴 질문은 확인하고(번호 닫기), 올라가지 않은 글은 보고 복사·버릴 수 있게 한다(새 질문만 막음)
+    if (!ctx.isAdmin && (pendGet() || oldAll().length)) {
+      $('write').style.display = '';
+      ['body', 'pics', 'send', 'notice', 'count'].forEach(k => { const el = $(k); if (el) el.style.display = 'none'; });
+      const wr = document.querySelector('#write .wrow'); if (wr) wr.style.display = 'none';
+      $('write').querySelector('h2').textContent = '지난 질문';
+      noClassOld = true;
+      showOld();
+      const p = pendGet();
+      if (p) {
+        const r = await readPending(p); if (!r || !canRecover(p)) return;
+        if (!r.error && (r.data === 'ok' || r.data === 'gone')) { pendClear(p.req); setMsg(r.data === 'ok' ? '지난번에 올리던 질문은 올라가 있어요.' : '지난번에 올리던 질문은 올라갔다가 지워졌어요.', r.data === 'ok' ? 'ok' : 'err'); }
+        else if (!r.error && r.data === 'none') { if (oldAdd({ req: p.req, cls: p.cls, clsName: p.clsName, body: p.body, pics: (p.paths || []).length, at: p.at })) pendClear(p.req); else showRaw(p, '지난번 질문은 올라가지 않았어요. 보관할 공간이 없어 여기에만 보여 드려요 — 필요하면 복사해 두고 «버리기»를 눌러 주세요.'); }
+        else setMsg('지난번 질문이 올라갔는지 확인하지 못했어요. 인터넷이 연결되면 새로 고쳐 주세요(저절로 올라가지 않아요).', 'err');
+      }
+      showOld();
+    }
+    return;
+  }
+  // 쓰기 시작한 반(draftCls): 반 탭을 바꿔도 작성 중인 글·사진은 쓰기 시작한 반에 올라가고, 옮길지는 물어본다
+  const target = () => draftCls || cur;
+  const hasDraft = () => !!(bodyText().trim() || picked.length || preparing);
+  function bodyText(){ const b = document.getElementById('body'); return b ? b.value : ''; }
+  function touchDraft(){ if (hasDraft()) { if (!draftCls) { setDraftClass(cur); renderTabs(); } } else if (draftCls) { setDraftClass(null); renderTabs(); } }
+  function renderTabs(){
+    const c = classes.find(x => x.id === target());
+    $('writeCls').textContent = classes.length > 1 && c ? '· ' + c.name : '';
+    $('send').textContent = classes.length > 1 && c ? '«' + c.name + '»에 질문 올리기' : '질문 올리기';
+    if (classes.length < 2) { $('tabs').innerHTML = ''; return; }
+    $('tabs').innerHTML = classes.map(c => '<button class="tab' + (c.id === cur ? ' on' : '') + '" data-id="' + esc(c.id) + '">' + esc(c.name) + '</button>').join('');
+    $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => {
+      if (busy) return;
+      const to = b.dataset.id;
+      if (!hasDraft()) setDraftClass(null);
+      else if (draftCls && draftCls !== to) {
+        const a = classes.find(x => x.id === draftCls), z = classes.find(x => x.id === to);
+        if (confirm('쓰고 있는 질문을 «' + (z ? z.name : '') + '»으로 옮길까요?\n(취소하면 «' + (a ? a.name : '') + '»에 올라가요)' + (picked.some(p => (p.reservedClass && p.reservedClass !== to) || (p.slot && p.slot.reservedClass !== to)) ? '\n다른 반에 예약한 사진은 새 반에 올릴 때 다시 예약해서 하루 한도를 더 써요.' : ''))) setDraftClass(to);
+      }
+      cur = to; ssSet('qna_class', cur); renderTabs(); loadList();
+    });
+  }
+
+  function answerBox(q){
+    // AI 가 «답변 안 함» 처리한 것도 선생님이 확인했는지 보인다(AI 메모는 학생에게 안 보임)
+    if (q.status === 'declined') return '<div class="ans declined">' + (q.answered_by === 'ai' ? '<div class="lbl">' + esc(C.AI_NAME) + ' · ' + esc(fmt(q.answered_at)) + (q.checked_at ? '<span class="tag ok">✔ 선생님 확인</span>' : '<span class="tag">선생님 확인 전</span>') + '</div>' : '') + '<div class="txt">' + esc(q.answer || '공부와 관련된 질문에만 답하고 있어요.') + '</div></div>';
+    if (q.status !== 'answered' || !q.answer) return '';
+    const who = q.answered_by === 'teacher' ? '선생님 답변' : esc(C.AI_NAME) + ' 답변';
+    const chk = q.answered_by === 'teacher' ? '' : (q.checked_at ? '<span class="tag ok">✔ 선생님 확인</span>' : '<span class="tag">선생님 확인 전</span>');
+    const src = Array.isArray(q.sources) && q.sources.length ? '<div class="src">참고 자료: ' + q.sources.map(s => esc(s.title || '') + (s.page ? ' ' + esc(s.page) + (/^\d+(-\d+)?$/.test(String(s.page)) ? '쪽' : '') : '')).join(' · ') + '</div>' : '';
+    return '<div class="ans"><div class="lbl">' + who + ' · ' + esc(fmt(q.answered_at)) + chk + '</div><div class="txt">' + esc(q.answer) + '</div>' + src + '</div>';
+  }
+  // 목록: 반·요청 번호를 고정해 두고 가장 최근 요청의 결과만 그린다(반을 빨리 바꿔도 다른 반 글이 섞이지 않게)
+  const deleting = new Set();
+  let listSeq = 0, shown = [];
+  async function loadList(more){
+    if (!stillMe()) return;
+    const list = $('list'), seq = ++listSeq, cls = cur;
+    if (!more) { shown = []; list.innerHTML = '<div class="empty">불러오는 중…</div>'; }
+    const before = more && shown.length ? shown[shown.length - 1].id : null;
+    const { data: rows, error } = await KIT.readPage((pc, signal) => pc.rpc('qna_list', { p_class: cls, p_before: before }).abortSignal(signal)).catch(error => ({ error }));
+    if (seq !== listSeq || cls !== cur || !stillMe()) return;
+    if (error || !Array.isArray(rows)) {
+      if (more && $('more')) {
+        $('more').disabled = false;
+        $('more').textContent = '이전 질문을 불러오지 못했어요. 다시 불러오기';
+      } else {
+        list.innerHTML = '<div class="empty">목록을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.<br><button class="btn small" type="button" id="retryList">질문 목록 다시 읽기</button></div>';
+        $('retryList').onclick = () => { if (seq === listSeq && cls === cur && stillMe()) loadList(); };
+      }
+      return;
+    }
+    if (!more && !rows.length) { list.innerHTML = '<div class="empty">아직 질문이 없어요. 첫 질문을 올려 보세요!</div>'; return; }
+    const all = shown.concat(rows);
+    shown = all;
+    // 이전 질문을 더 읽다가 실패해도 이미 보이는 사진의 재시도·확대는 그대로 쓴다
+    const current = () => shown === all && cls === cur && stillMe();
+    list.innerHTML = all.map(q => {
+      const st = q.status === 'answered' ? '<span class="tag ok">답변 완료</span>' : q.status === 'declined' ? '<span class="tag">답변 안 함</span>' : '<span class="tag warn">답변 대기</span>';
+      const mine = q.mine ? '<span class="tag brand">내 질문</span>' : '';
+      const del = (q.mine && q.status === 'open') ? '<button class="del" data-del="' + q.id + '">지우기</button>' : '';
+      const imgs = (q.image_paths || []).map(p => '<span data-p="' + esc(p) + '">사진을 불러오고 있어요.</span>').join('');
+      return '<div class="q"><div class="q-head">' + st + mine + '<span>' + esc(fmt(q.created_at)) + '</span>' + del + '</div>'
+        + '<div class="q-body">' + esc(q.body) + '</div>' + (imgs ? '<div class="q-imgs">' + imgs + '</div>' : '')
+        + answerBox(q) + '</div>';
+    }).join('') + (rows.length === 50 ? '<div style="text-align:center;margin:8px 0 20px"><button class="btn" id="more" type="button">이전 질문 더 보기</button></div>' : '');
+    if ($('more')) $('more').onclick = () => { $('more').disabled = true; loadList(true); };
+    // 본문·답변을 먼저 보여 주고 사진만 따로 불러온다
+    async function loadPhotos(nodes, fresh){
+      if (!nodes.length || !current()) return;
+      nodes.forEach(el => { el.textContent = '사진을 불러오고 있어요.'; });
+      const urls = await signUrls(BUCKET, nodes.map(el => el.dataset.p), fresh).catch(() => ({}));
+      if (!current()) return;
+      for (const el of nodes) {
+        const url = urls[el.dataset.p];
+        const failed = () => {
+          if (!current()) return;
+          el.innerHTML = '<button class="btn small" type="button">사진을 불러오지 못했어요. 다시 불러오기</button>';
+          el.firstElementChild.onclick = () => loadPhotos([el], true);
+        };
+        if (!url) { failed(); continue; }
+        const img = document.createElement('img');
+        img.alt = '질문 사진'; img.loading = 'lazy';
+        img.onclick = () => { if (current()) { $('zoomImg').src = img.src; $('zoom').classList.add('on'); } };
+        // 임시 주소가 지난 사진은 한 번 새 주소로 다시 받는다
+        img.onerror = () => { if (fresh) failed(); else loadPhotos([el], true); };
+        el.textContent = ''; el.appendChild(img); img.src = url;
+      }
+    }
+    list.querySelectorAll('[data-del]').forEach(b => { b.disabled = deleting.has(+b.dataset.del); b.onclick = () => delQ(b); });
+    renderMath(list);
+    const photos = Array.from(list.querySelectorAll('.q-imgs [data-p]'));
+    for (let i = 0; i < photos.length; i += 500) loadPhotos(photos.slice(i, i + 500));
+  }
+  $('zoom').onclick = () => $('zoom').classList.remove('on');
+
+  async function delQ(b){
+    const id = +b.dataset.del;
+    if (!stillMe() || deleting.has(id) || !confirm('이 질문을 지울까요?')) return;
+    deleting.add(id); b.disabled = true;
+    try { await deleteOne(id); }
+    finally {
+      deleting.delete(id);
+      const btn = document.querySelector('[data-del="' + id + '"]');
+      if (btn) btn.disabled = false;
+    }
+  }
+  // 확인 RPC는 글 번호를 주지 않는다. 같은 글이 여러 개여도 원래 요청 번호로 지워진 글을 구별한다
+  async function releasePosted(pc){
+    const p = posted;
+    if (!p || !p.req || !pc || !stillMe()) return;
+    try {
+      const r = await pc.rpc('qna_req_check', { p_req: p.req, p_burn: false });
+      if (!stillMe() || posted !== p || r.error) return;
+      if (r.data === 'gone' || r.data === 'none') posted = null;
+      return r.data === 'ok' || posted === null;
+    } catch (e) {}   // 확인이 끊기면 같은 글을 다시 올리려 할 때 한 번 더 확인한다
+  }
+  async function deleteOne(id){
+    const known = (shown.find(x => x.id === id) || {}).image_paths || [];
+    const pc = await pin(); if (!pc) { alert('그 사이 이 기기의 로그인이 바뀌어 지우지 않았어요. 다시 로그인해 주세요.'); return; }
+    let r; try { r = await pc.rpc('qna_delete', { p_id: id }); } catch (e) { r = { error: e, net: true }; }
+    const { data: imgs, error } = r;
+    //  상태 번호가 없거나 5xx(게이트웨이 오류 포함)·408 이면 결과를 모른다
+    // 다른 요청이 먼저 지워 null이 돌아왔을 때도 실제로 남아 있는지 확인한다
+    if ((!error && imgs === null) || error && (r.net || !r.status || r.status >= 500 || r.status === 408 || /fetch|network|failed|timeout|load/i.test(String(error.message || error)))) {
+      // 응답만 끊겼을 수 있다 — 그 질문 번호로 아직 있는지 서버에 직접 묻는다(목록·반 탭과 상관없이)
+      // 게이트웨이가 먼저 끊기면 서버에서는 아직 지우는 중일 수 있다
+      let still = true;
+      for (const delay of [0, 800, 1600]) {
+        if (delay) await new Promise(ok => setTimeout(ok, delay));
+        if (!stillMe()) return;
+        try { const chk = await pc.rpc('qna_mine_exists', { p_id: id }); if (!chk.error && chk.data === false) { still = false; break; } } catch (e) {}
+      }
+      if (!stillMe()) return;
+      if (!still) await releasePosted(pc);
+      if (!still && known.length) { try { await pc.images(b => b.remove(known)); } catch (e) {} }   // 남은 사진은 선생님의 «사진 정리»로도 지워져요
+      if (!stillMe()) return;
+      alert(still ? '지웠는지 확인하지 못했어요. 아직 처리 중일 수 있으니 잠시 뒤 목록을 새로 고쳐 확인해 주세요.' : '지웠어요.');
+      loadList(); return;
+    }
+    if (error) { alert('지우지 못했어요. 이미 답변이 달렸을 수 있어요.'); loadList(); return; }
+    await releasePosted(pc);
+    if (imgs && imgs.length) { try { await pc.images(b => b.remove(imgs)); } catch (e) {} }
+    loadList();
+  }
+
+  // 사진 고르기(최대 3장)
+  function drawPics(){
+    $('pics').innerHTML = picked.map((p, i) => '<div class="pic"><img src="' + p.url + '" alt=""><button type="button" data-i="' + i + '" aria-label="사진 빼기">×</button></div>').join('');
+    $('pics').querySelectorAll('button').forEach(b => b.onclick = () => { if (busy) return; const [p] = picked.splice(+b.dataset.i, 1); syncDraft(true); releaseDraftPics([p]); URL.revokeObjectURL(p.url); drawPics(); });
+    touchDraft();
+  }
+  $('file').onchange = async () => {
+    const files = Array.from($('file').files || []);
+    $('file').value = '';
+    if (busy) return;
+    // 준비 중인 사진까지 세어 자리를 먼저 잡는다(사진을 연달아 골라도 3장을 넘지 않게)
+    const room = MAX_PICS - picked.length - preparing;
+    if (room <= 0) { setMsg('사진은 ' + MAX_PICS + '장까지 넣을 수 있어요.', 'err'); return; }
+    if (files.length > room) setMsg('사진은 ' + MAX_PICS + '장까지라 ' + room + '장만 넣었어요.', 'err');
+    const take = files.slice(0, room);
+    preparing += take.length; touchDraft();
+    for (const f of take) {
+      try {
+        const blob = await shrinkImage(f);
+        if (blob.size > 3 * 1024 * 1024) setMsg('사진이 너무 커요.', 'err');
+        else { picked.push({ blob, url: URL.createObjectURL(blob) }); syncDraft(true); }
+      } catch (e) { setMsg('이 사진은 열 수 없어요. 다른 사진으로 해 주세요.', 'err'); }
+      finally { preparing--; }
+    }
+    drawPics();
+  };
+  const bodyEl = $('body');
+  // 브라우저가 방문 기록에서 입력값을 되살리지 않게(같은 탭에서 다음 학생이 로그인한 뒤 뒤로 가기) — 떠날 때도 비운다
+
+  // 이 화면을 연 학생의 로그인으로 고정한 요청 클라이언트(보내는 사이 다른 탭에서 계정이 바뀌면 null — 보내지 않음)
+  async function pin(){
+    if (!stillMe()) return null;
+    const me = ctx.session.user.id;
+    const ss = await KIT.timed(() => sb.auth.getSession()).catch(() => null);
+    const ses = ss && ss.data && ss.data.session;
+    if (!ses || !ses.user || ses.user.id !== me || KIT.sidOf(ses.access_token) !== sid0 || !stillMe()) return null;
+    const token = ses.access_token, pc = KIT.pinned(token);
+    return {
+      from: table => pc.from(table),
+      rpc: (name, args) => KIT.timed(signal => pc.rpc(name, args).abortSignal(signal), 20000),
+      // 사진 요청마다 별도 중단 신호를 쓴다. 한 요청의 시간 초과가 다음 요청에 이어지지 않게 한다
+      images: job => KIT.timed(signal => job(KIT.pinned(token, signal).storage.from(BUCKET)), 30000),
+    };
+  }
+  const switched = () => { setMsg('로그인을 확인하지 못해 보내지 않았어요. 글과 사진은 그대로 두었어요. 인터넷 연결을 확인하고 다시 눌러 주세요.', 'err'); };
+  bodyEl.oninput = () => { $('count').textContent = [...bodyEl.value.trim()].length + ' / 3000'; touchDraft(); syncDraft(); };
+  $('draftDrop').onclick = () => {
+    if (busy || preparing || resuming || !draftSaved || !stillMe()) return;
+    if (!confirm('작성 중인 글과 고른 사진을 버릴까요? 이미 보낸 질문은 지워지지 않아요.') || !stillMe()) return;
+    lastTry = null; clearDraft(); showOld();
+    setMsg(pendGet() ? '작성 중인 글을 버렸어요. 지난 질문의 게시 여부는 계속 확인할 수 있어요.' : '작성 중인 글을 버렸어요.', 'ok');
+  };
+  function setMsg(t, k){ if (!stillMe() || !$('msg')) return; $('msg').textContent = t; $('msg').className = 'msg ' + (k || ''); }
+
+  // 사진을 올리는 동안에도 반이 바뀔 수 있어 게시 요청 바로 전에 다시 읽는다
+  async function checkClass(pc, cls){
+    const c = classes.find(x => x.id === cls);
+    let r;
+    try { r = await KIT.timed(signal => pc.from('class_members').select('classes(id,name)').eq('student_id', ctx.me.id).eq('class_id', cls).abortSignal(signal).maybeSingle()); } catch (e) { r = { error: e }; }
+    if (!stillMe()) return false;
+    if (r.error) { setMsg('반 정보를 확인하지 못해 올리지 않았어요. 글과 사진은 그대로 두었어요. 잠시 뒤 다시 눌러 주세요.', 'err'); return false; }
+    const now = r.data && r.data.classes;
+    if (!c || !now || now.id !== cls || typeof now.name !== 'string') { setMsg('지금은 이 반에 질문을 올릴 수 없어요. 글과 사진은 그대로 두었어요. 선생님께 반을 확인해 주세요.', 'err'); return false; }
+    const before = draftName === undefined ? c.name : draftName;
+    if (now.name !== before || now.name !== c.name) {
+      if (!confirm('작성할 때 확인한 반 이름은 «' + before + '»이고 지금은 «' + now.name + '»이에요.\n«' + now.name + '» 반 친구들도 볼 수 있게 질문을 올릴까요?' + photoNotice())) {
+        setMsg('질문을 올리지 않았어요. 글과 사진은 그대로 두었어요. 반을 확인해 주세요.', 'err'); return false;
+      }
+      if (!stillMe()) return false;
+      c.name = now.name; setDraftClass(cls, now.name); renderTabs();
+      // 확인 창을 보고 있는 동안 반 이름이나 소속이 다시 바뀌었을 수 있다
+      return checkClass(pc, cls);
+    }
+    return true;
+  }
+  function clearDraft(){
+    forgetDraft();
+    releaseDraftPics(picked);
+    bodyEl.value = ''; picked.forEach(p => URL.revokeObjectURL(p.url)); picked = []; drawPics(); bodyEl.oninput();
+  }
+  // 예약과 업로드 완료를 구별한다. 응답만 끊긴 자리는 같은 경로에 덮어쓰기 없이 다시 시도한다
+  async function uploadSlot(pc, p){
+    const slot = p.slot;
+    if (!slot || !validPic(slot, Date.now()) || !stillMe()) throw new Error('slot');
+    const retry = !!slot.tried;
+    slot.tried = true;
+    const { error } = await pc.images(b => b.upload(slot.path, p.blob, { contentType: 'image/jpeg', upsert: false }));
+    // 이 사진으로 이미 시도한 무작위 경로에 파일이 있으면 앞 요청이 성공한 것이다
+    if (error && !(retry && (error.error === 'Duplicate' || error.code === 'Duplicate' || /already exists/i.test(error.message || '')))) throw error;
+    if (!stillMe() || p.slot !== slot) throw new Error('switched');
+    delete p.slot;
+    if (p.path) releaseDraftPics([p]);
+    p.path = slot.path; p.reservedAt = slot.reservedAt; p.reservedClass = slot.reservedClass;
+  }
+  $('send').onclick = async () => {
+    if (!stillMe() || rawOn) return;
+    const body = bodyEl.value.trim();
+    const length = [...body].length;
+    if (length < 2 || length > 3000) { setMsg('질문은 2~3,000자로 적어 주세요.', 'err'); return; }
+    if (preparing) { setMsg('사진을 준비하고 있어요. 잠깐 뒤 다시 눌러 주세요.', 'err'); return; }
+    if (busy) return;
+    if (resuming) { setMsg('지난번에 올리던 질문을 확인하는 중이에요. 잠깐 뒤 다시 눌러 주세요.', 'err'); return; }
+    // 올리는 동안 반·사진을 고정(중간에 반 탭을 바꿔도 처음 반에 올라가게)
+    const cls = target(), pics = picked.slice();
+    // 지난번에 같은 반·같은 글·같은 사진으로 보내다 응답만 끊겼으면 같은 요청 번호·이미 올린 사진으로 다시 보낸다
+    // (서버가 같은 번호의 질문이 있으면 새로 만들지 않음 — 같은 질문이 두 개 생기거나 한도가 또 줄지 않게)
+    const sig = cls + '|' + body + '|' + pics.map(p => p.url).join(',');
+    // 올라갔는지 아직 모르는 지난 질문(다른 요청 번호)이 있으면 그것부터 확인한다 — 새 질문 기록으로 덮어 지난 질문을 확인할 길을 잃지 않게
+    const old = pendGet();
+    // 지난 요청과 중복되는지 확인한 뒤 새 게시 요청을 준비할 때만 원문을 보관한다
+    function saveDraft(){
+      const v = { req: draftId, active: true, cls, clsName: draftName, body, pics: pics.length, uncertainPics, photoBatches, at: Date.now() };
+      if (!oldAdd(v)) { setMsg('작성한 글을 임시로 저장하지 못해 보내지 않았어요. 브라우저의 저장 공간을 확인하고 다시 눌러 주세요.', 'err'); return; }
+      trackDraft(true);
+      return true;
+    }
+    if (old && !(lastTry && lastTry.req === old.req && lastTry.sig === sig && Date.now() - lastTry.at <= TRY_TTL)) {
+      const draft = oldAll().find(v => v.req === draftId);
+      const different = old.body && draftChanged({ ...draft, cls, body, pics: pics.length }, old);
+      // 글·사진·반을 고친 뒤 다시 보냄: 고치기 전 글을 다시 올리지 않고, 올라갔는지만 확인한다(안 올라갔으면 그 번호를 닫아 늦게도 안 올라가게)
+      // 확인 중에도 반·글·사진을 함께 고정한다(사진 빼기·지난 글 다시 넣기도 busy를 본다)
+      lockDraft(true);
+      let was;
+      try { was = await checkPending(old); }
+      finally { lockDraft(false); }
+      if (!stillMe()) return;
+      // 지난 요청과 다른 글은 확인 뒤에도 따로 보관한다
+      if (different && !draftSaved && !saveDraft()) return;
+      if (!was || pendGet()) return;                               // 아직 확인 못 함(안내는 checkPending 이 띄움)
+      // 같은 사진을 다시 골라도 임시 주소는 달라진다. 같은 반·같은 글이면 먼저 게시 완료를 알린다
+      if (was === 'gone') {
+        if (!different && !pics.length) clearDraft();
+        else $('msg').textContent += ' 고친 글은 그대로 두었어요. 반과 내용을 확인한 뒤 다시 올려 주세요.';
+        return;
+      }
+      if (was === 'ok' && old.cls === cls && old.body === body) {
+        lastTry = null;
+        if (pics.length) {
+          posted = { cls, body, req: old.req };
+          setMsg('같은 반에 이 글이 이미 올라가 있어요. 다시 올리지 않았어요. 사진이 다른 별도 질문일 때만 «질문 올리기»를 눌러 주세요.', 'ok'); return;
+        }
+        clearDraft();
+        setMsg('이 질문은 이미 올라가 있어요(다시 올리지 않았어요).', 'ok'); return;
+      }
+      if (was) $('msg').textContent += ' 지금 쓴 질문은 «질문 올리기»를 한 번 더 눌러 올려 주세요.';
+      return;
+    }
+    const duplicate = posted && (posted.unknown || (posted.cls === cls && posted.body === body));
+    if (duplicate && posted.req) {
+      lockDraft(true);
+      try {
+        if (!(await releasePosted(await pin())) && posted) {
+          setMsg('지난 질문이 아직 있는지 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요.', 'err'); return;
+        }
+      } finally { lockDraft(false); }
+      if (!stillMe()) return;
+    }
+    if (posted && posted.unknown) {
+      if (!confirm('지난 질문의 원문이 없어 같은 글인지 확인할 수 없어요. 목록을 확인했나요? 별도 질문으로 새로 올릴까요?')) {
+        setMsg('새 질문을 올리지 않았어요. 지난 질문을 먼저 확인해 주세요.', 'ok'); return;
+      }
+    } else if (posted && posted.cls === cls && posted.body === body) {
+      if (!pics.length || !confirm('같은 글이 이미 올라가 있어요. 다른 사진을 붙인 별도 질문으로 새로 올릴까요?')) {
+        setMsg('이미 올라간 질문은 다시 올리지 않았어요.', 'ok'); return;
+      }
+    }
+    if (!stillMe()) return;
+    lockDraft(true);      // 올리는 동안 글을 고정(고친 글이 안 올라간 채 지워지지 않게)
+    const btn = $('send'); btn.disabled = true; setMsg('올리는 중…');
+    if (lastTry && Date.now() - lastTry.at > TRY_TTL) {
+      // 너무 오래된 기억: 그 질문이 올라갔는지(지워졌는지) 서버도 더는 모른다 — 새 질문으로 올릴지 학생에게 묻는다
+      if (lastTry.sig === sig && !confirm('이틀 넘게 지난, 올라갔는지 확인하지 못한 질문이에요. 이미 올라갔거나 선생님이 지웠을 수 있어요. 새 질문으로 다시 올릴까요?')) {
+        lockDraft(false); setMsg(''); return;
+      }
+      lastTry = null;
+    }
+    const again = lastTry && lastTry.sig === sig;
+    if (!again && !saveDraft()) { lockDraft(false); return; }
+    posted = null;
+    const req = again ? lastTry.req : randomName();
+    const paths = again ? lastTry.paths.slice() : [];
+    let unsure = false, at = again ? lastTry.at : 0;
+    // 원문 보관 기한이 지난 뒤에도 같은 번호로 확인은 할 수 있다(원문을 다시 저장하지 않음)
+    const expired = !!(again && !fresh(lastTry));
+    let checkOnly = !!(again && (lastTry.checkOnly || expired));
+    let pc;
+    try {
+      pc = await pin();
+      if (!pc || !stillMe()) { switched(); return; }
+      // 같은 요청을 다시 보낼 때도 소속부터 묻지 않는다. 아직 안 올라간 번호는 닫지 않고 그대로 쓴다
+      if (again && !checkOnly) {
+        unsure = true;
+        const ck = await pc.rpc('qna_req_check', { p_req: req, p_burn: false });
+        if (!stillMe()) return;
+        if (ck.error || !['none', 'ok', 'gone'].includes(ck.data)) throw ck.error || new Error('check');
+        if (ck.data !== 'none') {
+          lastTry = null; pendClear(req); clearDraft();
+          if (ck.data === 'ok') { showPostedClass(cls); setMsg('이 질문은 이미 올라가 있어요. 다시 올리지 않았어요.', 'ok'); }
+          else setMsg('이 질문은 지워졌거나 요청 번호가 이미 닫혔어요. 다시 묻고 싶으면 새로 써 주세요.', 'err');
+          loadList(); return;
+        }
+      }
+      if (!again) {
+      if (await checkLimit()) { warnLimit(); return; }
+      if (!stillMe()) return;
+      // 사진 자리를 먼저 받는다(하루 30장 한도는 서버가 여기서 센다) → 받은 경로에만 올릴 수 있다
+      // 반 이름 확인을 기다리는 동안에도 사진마다 예약 기한이 지날 수 있다
+      if (pics.length && (!(await checkClass(pc, cls)) || !stillMe())) return;
+      expireDraftPics(pics);
+      const moved = pics.filter(p => !(p.path && p.reservedClass === cls) && (p.slot ? p.slot.reservedClass !== cls : !!p.path));
+      if (moved.length && !confirm('다른 반에 예약한 사진 ' + moved.length + '장을 이 반에 다시 올릴까요? 하루 30장 한도에서 ' + moved.length + '장을 더 써요. 이전 예약을 취소해도 한도는 돌아오지 않아요.')) {
+        setMsg('질문을 올리지 않았어요. 글과 사진은 그대로 두었어요.', 'err'); return;
+      }
+      if (!stillMe()) return;
+      expireDraftPics(pics);
+      // 앞서 예약한 자리는 새 자리를 받기 전에 먼저 쓴다. 이전 반의 업로드 완료 경로는 새 업로드가 끝날 때까지 지킨다
+      for (const p of pics) {
+        if (!p.slot) continue;
+        if (p.slot.reservedClass === cls) await uploadSlot(pc, p);
+        else { releaseDraftPics([p.slot]); delete p.slot; }
+      }
+      // 다른 반 사진부터 옮긴다. 옮기지 못하면 추가 사진의 한도는 쓰지 않는다
+      const groups = [pics.filter(p => p.path && p.reservedClass !== cls), pics.filter(p => !p.path)];
+      for (const group of groups) {
+        const need = group.length;
+        if (!need) continue;
+        if (!stillMe()) return;
+        const key = (await Promise.all(group.map(photoKey))).join(',');
+        if (!stillMe()) return;
+        let batch = photoBatches.find(b => !b.closed && b.cls === cls && b.n === need && b.key === key && validPic(b, Date.now()) && (!b.ok || recoveredBatches.has(b.req)));
+        const retry = !!batch;
+        const spent = photoBatches.reduce((sum, b) => sum + (b.ok ? b.n : 0), 0);
+        const attached = picked.reduce((sum, p) => sum + Number(!!p.path) + Number(!!p.slot), 0);
+        if (!retry && (uncertainPics || spent > attached) && !confirm('이 글에 먼저 예약한 사진이 있어요.' + photoNotice() + '\n사진 ' + need + '장의 자리를 새로 예약할까요?')) {
+          setMsg('질문을 올리지 않았어요. 글과 사진은 그대로 두었어요.' + photoNotice(), 'err'); return;
+        }
+        if (!stillMe()) return;
+        if (await checkLimit()) { warnLimit(); return; }
+        if (!stillMe()) return;
+        // 질문 등록과 별개인 묶음 번호를 첫 요청 전에 보관한다
+        if (!retry) {
+          batch = { req: randomName(), cls, n: need, key, reservedAt: Date.now(), ok: 0, closed: 0 };
+          photoBatches.push(batch); uncertainPics += need;
+        }
+        if (!syncDraft()) {
+          if (!retry) { photoBatches.pop(); uncertainPics -= need; }
+          setMsg('사진 예약 정보를 저장하지 못해 예약하지 않았어요. 글과 사진은 그대로 두었어요. 저장 공간을 확인해 주세요.', 'err'); return;
+        }
+        if (!stillMe()) return;
+        const reservedAt = batch.reservedAt, wasReserved = !!batch.ok;
+        const rv = await pc.rpc('qna_photo_reserve', { p_class: cls, p_n: need, p_req: batch.req }).catch(error => ({ error }));
+        if (!stillMe()) return;
+        const m = String((rv.error && rv.error.message) || '');
+        if (rv.error && /photo_req_expired|photo_req_changed/.test(m)) {
+          batch.closed = 1; recoveredBatches.delete(batch.req); syncDraft();
+          setMsg('지난 사진 예약을 다시 쓸 수 없어요. 글과 사진은 그대로 두었어요. 다시 누르면 새로 예약해요.' + photoNotice(), 'err'); return;
+        }
+        if (rv.error && (/too_many|not_member|bad_count|bad_req/.test(m) || (rv.status >= 400 && rv.status < 500 && rv.status !== 408))) {
+          if (!retry) { photoBatches.pop(); uncertainPics -= need; syncDraft(); }
+          setMsg(/too_many/.test(m) ? '사진은 하루 30장까지 올릴 수 있어요.' : /not_member/.test(m) ? '이 반의 학생만 질문할 수 있어요.' : '올리지 못했어요. 잠시 뒤 다시 해 주세요.' + photoNotice(), 'err');
+          return;
+        }
+        const slots = rv.data || [];
+        if (!stillMe()) return;
+        if (rv.error || !Array.isArray(slots) || slots.length !== need || slots.some(path => !path)) {
+          setMsg('사진 자리를 예약했는지 확인하지 못해 질문을 올리지 않았어요. 글과 사진은 그대로 두었어요.' + photoNotice(), 'err'); return;
+        }
+        if (!wasReserved) { uncertainPics = Math.max(0, uncertainPics - need); batch.ok = 1; }
+        recoveredBatches.delete(batch.req);
+        // 같은 내용으로 확인한 복구본은 이미 올린 경로의 중복 응답도 인정한다
+        group.forEach((p, i) => { p.slot = { path: slots[i], reservedAt, reservedClass: cls, tried: wasReserved }; });
+        if (!syncDraft()) {
+          setMsg('사진은 예약했지만 예약 정보를 저장하지 못했어요. 화면을 닫지 말고 저장 공간을 확인한 뒤 다시 눌러 주세요.' + photoNotice(), 'err'); return;
+        }
+        for (const p of group) await uploadSlot(pc, p);
+      }
+      paths.push(...pics.map(p => p.path));
+      }
+      // 보내기 직전에 요청 번호·반·글·사진을 이 탭에 적어 둔다(응답을 기다리다 새로 고쳐도 같은 번호로 확인할 수 있게).
+      //  못 적으면 보내지 않는다(응답이 끊긴 뒤 새로 고치면 올라갔는지 확인할 길이 없어서)
+      if (!stillMe()) { if (!again) await dropPics(paths); lastTry = null; switched(); return; }
+      // 반 이름 확인을 취소해도 기한이 남은 미게시 사진은 다시 쓴다
+      if (!checkOnly && !(await checkClass(pc, cls))) return;
+      if (!stillMe()) return;
+      // 사진 올리기·반 이름 확인 중 만료된 사진만 다음에 다시 예약한다. 미확인 요청의 경로는 건드리지 않는다
+      if (!again && expireDraftPics(pics)) {
+        setMsg('올리는 동안 일부 사진의 예약 기한이 지났어요. «질문 올리기»를 다시 누르면 기한이 지난 사진만 다시 예약해요.', 'err'); return;
+      }
+      const submitDay = checkOnly ? '' : await serverDay();
+      if (!stillMe()) return;
+      if (!checkOnly && postLimited(submitDay)) { warnLimit(); return; }
+      if (!at) at = Date.now();
+      if (!checkOnly && !pendSet({ cls, clsName: draftName, body, paths: paths.slice(), req, at, draftId })) {
+        setMsg('이 브라우저에 임시 기록을 저장하지 못해 올리지 않았어요(사생활 보호 모드·저장 공간 가득 참일 수 있어요). 일반 창에서 열어 다시 올려 주세요.', 'err');
+        return;
+      }
+      // 확인용 원본과 작성본을 따로 지킨다. 응답이 끊겨도 작성본만 고칠 수 있다
+      // 게시 결과가 불확실한 경로는 사진을 빼도 해제하지 않는다. 요청 번호로 확인한 뒤 정리한다
+      if (!again) pics.forEach(p => {
+        pendingPics.set(p, { req, path: p.path });
+        delete p.path;
+      });
+      unsure = true;                                       // 여기부터는 서버가 받았는지 모를 수 있다
+      let res;
+      if (!checkOnly) {
+        const r = await pc.rpc('qna_post', { p_class: cls, p_body: body, p_class_name: draftName === undefined ? ((classes.find(x => x.id === cls) || {}).name ?? null) : draftName, p_images: paths, p_req: req })   // 작성하며 확인한 반 이름 — 서버가 저장할 때까지 잠가 대조한다;
+        if (!stillMe()) return;
+        if (r.error) throw r.error;
+        res = r.data;
+        if (res === 'gone') checkOnly = true;
+      }
+      if (checkOnly) {
+        // 지워진 번호인지 확인이 끝날 때까지 원래 번호를 지킨다. 다음에도 게시하지 않고 확인만 한다
+        const ck = await pc.rpc('qna_req_check', { p_req: req, p_burn: true });
+        if (!stillMe()) return;
+        if (ck.error || !['none', 'gone', 'ok'].includes(ck.data)) throw ck.error || new Error('check');
+        res = ck.data;
+      }
+      unsure = false; lastTry = null; pendClear(req);
+      if (res === 'ok' || res === 'gone') forgetDraft();
+      const why = { not_member: '이 반의 학생만 질문할 수 있어요.', bad_body: '질문은 2~3000자로 적어 주세요.', bad_image: '사진을 다시 넣어 주세요.', class_renamed: '그 사이 반 이름이 바뀌어 올리지 않았어요. 글은 그대로 두었어요. 반 이름을 확인하고 다시 «질문 올리기»를 눌러 주세요.' };
+      if (res === 'too_many') {
+        // 게시되지 않은 사진은 기한이 남아 있으면 같은 반에서 다시 쓴다
+        reclaimPics(req, paths, pc);
+        // 요청 전 서버 날짜만 쓴다. 응답이 자정을 넘었다고 새 날짜의 몫까지 막지 않는다
+        const nowDay = await serverDay();
+        if (!stillMe()) return;
+        if (submitDay && submitDay === nowDay) {
+          fullDay = submitDay;
+          try { localStorage.setItem(LIMIT_KEY, fullDay); } catch (e) {}
+        }
+        if (!submitDay || !nowDay || submitDay === nowDay) warnLimit();
+        else setMsg('어제 질문 10개를 모두 올렸어요. 한국 시간으로 날짜가 바뀌었으니 다시 올릴 수 있어요. 글은 그대로 두었어요.' + photoNotice(), 'err');
+        return;
+      }
+      if (res === 'none') {
+        await reclaimPics(req, paths, pc);
+        setMsg('이 질문은 올라가지 않았어요. 글은 그대로 두었어요. 내용을 확인한 뒤 «질문 올리기»를 눌러 주세요.', 'err'); return;
+      }
+      if (res === 'gone') {
+        // 같은 요청으로 이미 올라갔다가 지워진 질문(선생님이 정리했을 수 있음) — 다시 올리지 않는다
+        bodyEl.value = ''; picked.forEach(p => URL.revokeObjectURL(p.url)); picked = []; drawPics(); bodyEl.oninput();
+        setMsg('이 질문은 이미 올라갔다가 지워졌어요(선생님이 정리했을 수 있어요). 다시 묻고 싶으면 새로 써 주세요.', 'err'); loadList(); return;
+      }
+      if (res !== 'ok') {
+        if (res === 'class_renamed' || res === 'bad_image') {
+          // 게시되지 않았다고 확인된 뒤에만 경로를 작성 칸으로 돌려놓는다
+          pics.forEach((p, i) => { pendingPics.delete(p); p.path = paths[i]; });
+          const expiredCount = expireDraftPics(pics);
+          if (expiredCount) {
+            why[res] = (res === 'class_renamed' ? '그 사이 반 이름이 바뀌었어요. ' : '') + '사진 ' + expiredCount + '장의 예약 기한이 지났어요. 반을 확인하고 «질문 올리기»를 다시 누르면 기한이 지난 사진만 다시 예약해요.';
+          } else if (res === 'bad_image') {
+            if (pics.some(p => p.reservedClass !== cls)) {
+              why[res] = '다른 반에 예약한 사진이 있어요. 반을 확인하고 «질문 올리기»를 다시 눌러 주세요. 해당 사진을 다시 예약하면 하루 한도를 더 써요.';
+            } else releaseDraftPics(pics);
+          }
+          if (res === 'class_renamed') why[res] += photoNotice();
+        } else await dropPics(paths, pc);
+        setMsg(why[res] || '올리지 못했어요.', 'err'); return;
+      }
+      bodyEl.value = ''; picked.forEach(p => URL.revokeObjectURL(p.url)); picked = []; drawPics(); bodyEl.oninput();
+      // 올린 반으로 탭·목록을 맞춘다(반 탭을 바꾸고 «옮기지 않음»을 고른 경우 — 보고 있던 반 목록에는 이 질문이 없어서)
+      const pcl = classes.find(x => x.id === cls);
+      if (cls !== cur && pcl) { cur = cls; ssSet('qna_class', cur); renderTabs(); }
+      setMsg('질문을 ' + (classes.length > 1 && pcl ? '«' + pcl.name + '» 반에 ' : '') + '올렸어요. 답변이 달리면 여기에서 볼 수 있어요.', 'ok');
+      loadList();
+    } catch (e) {
+      if (unsure) {
+        // 질문이 올라갔는지 모른다 — 사진·글을 지우지 않고 남겨 둔다. 다시 누르면 같은 질문으로 확인만 한다(두 번 안 올라감)
+        if (!stillMe()) { lastTry = null; pendClear(req); switched(); return; }   // 그 사이 로그아웃·계정 바뀜 — 원문을 다시 남기지 않는다
+        lastTry = { sig, req, paths: paths.slice(), at, checkOnly };
+        // 보내기 전에 적은 기록을 그대로 둔다(실패 응답으로 한 시간 기한을 늘리지 않음)
+        if (checkOnly) { setMsg('지난 질문이 지워졌는지 확인하지 못했어요. 인터넷이 연결되면 «질문 올리기»를 눌러 주세요. 같은 요청 번호로 확인만 해요.', 'err'); return; }
+        setMsg('올라갔는지 확인하지 못했어요. 인터넷 연결을 확인한 뒤 «질문 올리기»를 다시 눌러 주세요(두 번 올라가지 않아요).', 'err');
+      } else {
+        lastTry = null; pendClear(req);
+        setMsg('올리지 못했어요. 글과 사진은 그대로 두었어요. 인터넷 연결을 확인하고 다시 눌러 주세요.' + photoNotice(), 'err');
+      }
+    } finally {
+      lockDraft(false);
+    }
+  };
+  // 질문에 못 붙인 사진: 자리를 먼저 놓아준 뒤 파일을 지운다(놓아준 자리는 질문에 붙지 않으므로 «사진 없는 질문»이 안 생김). 남으면 «사진 정리»가 지움
+  async function dropPics(paths, pc){
+    if (!paths.length || !stillMe()) return;
+    if (!pc) pc = await pin();
+    if (!pc || !stillMe()) return;
+    try { const r = await pc.rpc('qna_photo_release', { p_paths: paths }); if (stillMe() && !r.error && (r.data || []).length) await pc.images(b => b.remove(r.data)); } catch (e) {}
+  }
+
+  // 다시 열었을 때 올라갔는지 모르는 질문이 있으면 같은 요청 번호로 먼저 확인한다(서버는 같은 번호면 새로 만들지 않음 — 중복·한도 낭비 없음)
+  // 확인하는 동안에는 새 질문을 보내지 않는다(옛 확인 응답과 새 질문의 기록이 섞이지 않게)
+  async function resumePending(){
+    const p = pendGet(); if (!p || ctx.isAdmin) return;
+    resuming = true;
+    try { await resumeOne(p); } finally { resuming = false; }
+  }
+  // 확인만 한다(저절로 다시 올리지 않음 — 그 뒤에 글을 고쳤다가 새로 고친 경우 고치기 전 글이 올라가지 않게).
+  //  안 올라갔으면 서버가 그 번호를 닫고(늦게 도착한 원래 요청도 올라가지 않음) 글을 칸에 되돌려 학생이 확인하고 올리게 한다
+  async function resumeOne(p){
+    setMsg('지난번에 올리다 연결이 끊긴 질문을 확인하는 중…');
+    const res = await readPending(p); if (!res || !canRecover(p)) return;
+    if (res.error || res.data == null) { setMsg('지난번 질문이 올라갔는지 아직 확인하지 못했어요. 인터넷이 연결되면 새로 고쳐 주세요(두 번 올라가지 않아요).', 'err'); return; }
+    if (lastTry && lastTry.req === p.req) lastTry = null;   // 확인이 끝난 번호로는 다시 보내지 않는다
+    if (res.data === 'ok') { posted = { cls: p.cls, body: p.body, req: p.req }; pendClear(p.req); showPostedClass(p.cls); setMsg('지난번에 올리던 질문이 올라가 있어요.', 'ok'); loadList(); return; }
+    if (res.data === 'gone') { pendClear(p.req); setMsg('지난번에 올리던 질문은 올라갔다가 지워졌어요(선생님이 정리했을 수 있어요). 다시 묻고 싶으면 새로 써 주세요.', 'err'); loadList(); return; }
+    // 그 사이 새로 쓰기 시작했거나(글·사진·준비 중 사진) 원래 반에 지금 다니지 않으면 칸에 넣지 않고 «지난 글»로 보관한다(다른 반에 저절로 올라가지 않게)
+    const orig = classes.find(x => x.id === p.cls);
+    if (orig && !bodyEl.value.trim() && !picked.length && !preparing) {
+      // 옛 판의 미확인 요청도 작성본을 먼저 보관한 뒤 번호를 지운다
+      const v = { req: draftId, active: true, cls: p.cls, clsName: p.clsName, body: p.body, pics: (p.paths || []).length, at: p.at };
+      if (!oldAdd(v)) { showRaw(p, '지난 글을 보관할 공간이 없어요. 필요하면 복사해 두고 «버리기»를 눌러 주세요.'); return; }
+      pendClear(p.req);
+      restoreDraft(v);
+      setMsg('지난번 질문은 올라가지 않았어요. 글을 «' + orig.name + '» 반 질문 칸에 다시 넣어 두었어요' + ((p.paths || []).length ? '(사진은 다시 골라 주세요)' : '') + ' — 확인하고 «질문 올리기»를 눌러 주세요.', 'err');
+      return;
+    }
+    keepOld(p);
+  }
+  // 올라가 있는 것으로 확인된 질문의 반으로 탭·목록을 맞춘다
+  function showPostedClass(cls){ if (cls !== cur && classes.find(x => x.id === cls)) { cur = cls; ssSet('qna_class', cur); renderTabs(); } }
+  // 지금 쓰던 글이 있어 칸에 넣지 못한 지난 글은 따로 보관하고 «다시 넣기» 단추를 보여 준다(원문을 잃지 않게)
+  function keepOld(p){
+    if (!oldKeepOrShow(p)) return;
+    showOld();
+    setMsg('지난번 질문은 올라가지 않았어요(' + (classes.find(x => x.id === p.cls) ? '지금 쓰던 글·사진이 있어' : '그 글을 쓴 반에 지금 다니지 않아') + ' 칸에 다시 넣지 않았어요 — 아래 «지난 글 다시 넣기»로 꺼낼 수 있어요).', 'err');
+  }
+  // 지난 글을 보관하고 임시 기록을 지운다. 보관하지 못하면(저장 공간 가득) 임시 기록을 지우지 않고 글을 화면에 보여 준다 —
+  //  학생이 한 번 보고 난 뒤(같은 글로 두 번째)에는 지운다(계속 막혀 새 질문을 못 올리지 않게)
+  //  보관하지 못하면 원문 «전체»를 읽기 전용 칸에 보여 주고, 학생이 «버리기»를 누를 때까지 임시 기록을 지우지 않는다
+  function oldKeepOrShow(p){
+    if (!canRecover(p)) return false;
+    if (oldAdd({ req: p.req, cls: p.cls, clsName: p.clsName, body: p.body, pics: (p.paths || []).length, at: p.at })) { pendClear(p.req); return true; }
+    showRaw(p, '지난번 질문은 올라가지 않았는데, 이 브라우저에 보관할 공간이 없어요. 아래 글이 필요하면 복사해 두고 «버리기»를 눌러 주세요(누르기 전에는 새 질문을 올리지 않아요).');
+    return false;
+  }
+  function showRaw(p, note){
+    if (!canRecover(p)) return;
+    rawOn = true;
+    // 한 시간 보관 기한이 지나면 보여 주던 원문도 지운다
+    clearTimeout(rawT);
+    rawT = setTimeout(() => { if (!rawOn || !stillMe()) return; pendClear(p.req); rawOn = false; const b = $('oldBox'); b.style.display = 'none'; b.innerHTML = ''; setMsg('한 시간이 지나 지난 글을 지웠어요.', 'err'); }, Math.max(0, p.at + 3600e3 - Date.now()));
+    const box = $('oldBox'); box.style.display = '';
+    box.innerHTML = '<div class="msg err"></div><textarea class="in" readonly style="min-height:120px"></textarea><button class="btn small" id="rawDrop">버리기</button>';
+    box.querySelector('.msg').textContent = note;
+    box.querySelector('textarea').value = p.body;
+    $('rawDrop').onclick = () => { pendClear(p.req); rawOn = false; box.style.display = 'none'; box.innerHTML = ''; setMsg(''); showOld(); };
+    setMsg('');
+  }
+  // 고친 글을 보내려 할 때: 지난 요청이 올라갔는지만 확인한다(다시 올리지 않음). 안 올라갔으면 그 번호를 닫고 지난 글은 «다시 넣기»로 보관
+  async function checkPending(p){
+    if (resuming) return;
+    resuming = true;
+    try {
+      setMsg('지난번에 올리다 연결이 끊긴 질문을 확인하는 중…');
+      // 번호를 닫으려 하기 «전에» 그 번호로 다시 보내지 않게 한다(닫기 응답이 끊긴 뒤 원래 글로 되돌려 눌러도 닫힌 번호로 올리지 않고 확인부터)
+      if (lastTry && lastTry.req === p.req) lastTry = null;
+      const r = await readPending(p); if (!r || !canRecover(p)) return;
+      if (r.error || r.data == null) { setMsg('지난번 질문이 올라갔는지 아직 확인하지 못했어요. 인터넷이 연결되면 다시 눌러 주세요(지난 글이 저절로 올라가지 않아요).', 'err'); return null; }
+      if (r.data === 'ok') { posted = { cls: p.cls, body: p.body, req: p.req }; pendClear(p.req); showPostedClass(p.cls); setMsg('지난번에 올리던 질문은 이미 올라가 있어요.', 'ok'); loadList(); return 'ok'; }
+      if (r.data === 'gone') { pendClear(p.req); setMsg('지난번에 올리던 질문은 올라갔다가 지워졌어요.', 'err'); loadList(); return 'gone'; }
+      // 올라가지 않음(번호를 닫았다): 지난 글을 보관한 «뒤에» 임시 기록을 지운다
+      if (!oldKeepOrShow(p)) return 'none';
+      showOld();
+      setMsg('지난번 질문은 올라가지 않았어요(지난 글은 아래 «지난 글 다시 넣기»로 꺼낼 수 있어요).', 'err');
+      return 'none';
+    } finally { resuming = false; }
+  }
+  renderTabs();
+  loadList();
+  showOld();
+  // 사진 고르기·글 쓰기·올리기는 반·처리기가 다 준비된 뒤에만(준비 전에 고른 사진이 빠진 채 올라가지 않게)
+  if (!stillMe()) return;
+  bodyEl.disabled = false; lockDraft(false);
+  // 게시 요청 전에 끊긴 글은 원래 반에만 되돌린다. 반이 사라졌으면 지난 글로 남긴다
+  const pending = pendGet();
+  const drafts = availableDrafts().reverse().filter(v => (v.active || (typeof v.req === 'string' && v.req.startsWith('draft-'))) && classes.some(c => c.id === v.cls));
+  const savedDraft = (pending && drafts.find(v => v.req === pending.draftId)) || drafts[0];
+  if (savedDraft && !ctx.isAdmin && stillMe() && !hasDraft()) {
+    restoreDraft(savedDraft);
+    setMsg('작성하던 글을 질문 칸에 다시 넣었어요.' + (savedDraft.pics ? ' 사진은 다시 골라 주세요.' : '') + (postLimited() ? ' ' + limitNote : ' 반과 내용을 확인한 뒤 올려 주세요.') + photoNotice(), 'err');
+  }
+  resumePending();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>내 화면</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+.hello{background:var(--ink);color:#fff}
+.hello-in{max-width:760px;margin:0 auto;padding:34px 20px}
+.hello h1{font-size:28px;font-weight:800;letter-spacing:-.03em}
+.hello p{opacity:.75;margin-top:4px}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.mcard{display:flex;flex-direction:column;gap:10px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px 22px;text-decoration:none;min-height:170px;transition:transform .08s,border-color .08s}
+.mcard:hover{transform:translateY(-2px);border-color:var(--brand)}
+.mcard .ic{width:46px;height:46px;border-radius:12px;background:var(--brand-soft);display:flex;align-items:center;justify-content:center}
+.mcard .tt{font-size:21px;font-weight:800}
+.mcard .ds{color:var(--muted);font-size:14.5px}
+.mcard .badge{align-self:flex-start}
+.acct{display:flex;gap:8px;justify-content:flex-end;margin-top:22px;flex-wrap:wrap}
+dialog{border:none;border-radius:16px;padding:24px;max-width:380px;width:92vw}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+dialog h2{font-size:20px;margin-bottom:6px}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+@media(max-width:560px){.menu{grid-template-columns:1fr}.mcard{min-height:0}}
+</style>
+</head>
+<body>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/common.js"></script>
+
+<section class="hello"><div class="hello-in"><h1 id="hi">안녕하세요</h1><p id="hisub"></p></div></section>
+
+<div class="wrap narrow">
+  <div class="menu">
+    <a class="mcard" href="qna.html">
+      <span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--brand)"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.4"/><circle cx="12" cy="16.6" r=".6" fill="currentColor"/></svg></span>
+      <span class="tt">질의응답</span>
+      <span class="ds" id="qnaDs">모르는 문제를 사진으로 올려 보세요.</span>
+      <span class="badge" id="qnaBadge"></span>
+    </a>
+    <a class="mcard" href="makeup.html">
+      <span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--brand)"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg></span>
+      <span class="tt">보강 영상</span>
+      <span class="ds" id="mkDs">빠진 수업을 영상으로 봐요.</span>
+      <span class="badge" id="mkBadge"></span>
+    </a>
+  </div>
+  <div class="acct">
+    <button class="btn small" id="pwBtn">비밀번호 바꾸기</button>
+    <button class="btn small" id="outBtn">로그아웃</button>
+  </div>
+</div>
+
+<dialog id="pwDlg">
+  <h2>비밀번호 바꾸기</h2>
+  <p class="sub" id="pwSub">6자 이상으로 정해 주세요.</p>
+  <div id="pw0Wrap"><label class="f" for="pw0">지금 비밀번호</label><input class="in" id="pw0" type="password" autocomplete="current-password"></div>
+  <label class="f" for="pw1">새 비밀번호</label><input class="in" id="pw1" type="password" autocomplete="new-password">
+  <label class="f" for="pw2">한 번 더</label><input class="in" id="pw2" type="password" autocomplete="new-password">
+  <div class="msg" id="pwMsg"></div>
+  <div class="row"><button class="btn" id="pwCancel">닫기</button><button class="btn" id="pwOut" style="display:none">로그아웃</button><button class="btn primary" id="pwSave">바꾸기</button></div>
+</dialog>
+
+<script>
+(async function(){
+  const { C, sb, $, esc, header, setTitle, requireLogin, logout, openDlg, closeDlg } = KIT;
+  if (KIT.loginUnavailable()) return;
+  KIT.loginBar();
+  const menuMark = KIT.logoutMark();
+  let checkMenu = () => {};
+  const ctx = await requireLogin('any', () => checkMenu());
+  if (KIT.authGone()) return;
+  let menuSid = KIT.sidOf(ctx.session.access_token);
+  const replaced = () => !KIT.authGone() && KIT.logoutMark() === menuMark && KIT.storedUid() === ctx.session.user.id && KIT.storedSid() !== menuSid;
+  if (ctx.isAdmin) { location.replace('admin.html'); return; }
+  $('hOut').onclick = logout; $('outBtn').onclick = logout;
+  setTitle('내 화면');
+  $('hi').textContent = ctx.me.name + ' 학생, 안녕하세요';
+  $('hisub').textContent = C.ACADEMY_NAME;
+
+  function loadCounts(){
+  // 내 질문(답변 기다림·답변 달림) 수 · 볼 수 있는 보강 영상 수. 못 불러오면 «없음»이 아니라 «못 불러옴»으로
+  const failTag = '<span class="tag">불러오지 못함 — 새로 고쳐 주세요</span>';
+  // 반·질문·영상은 서로 기다리지 않고 읽은 것부터 보여 준다
+  const show = (id, job, draw) => {
+    const current = () => !KIT.authGone() && KIT.logoutMark() === menuMark && KIT.storedUid() === ctx.session.user.id && KIT.storedSid() === menuSid && $(id);
+    job.then(r => {
+      if (!current()) return;
+      if (r.error) $(id).innerHTML = failTag;
+      else draw(r);
+    }).catch(() => { if (current()) $(id).innerHTML = failTag; });
+  };
+  show('qnaDs', KIT.readPage((pc, signal) => pc.from('class_members').select('class_id').eq('student_id', ctx.me.id).abortSignal(signal)), cls => {
+    if (!(cls.data || []).length) $('qnaDs').textContent = '아직 반이 정해지지 않았어요.';
+  });
+  show('qnaBadge', KIT.readPage((pc, signal) => pc.rpc('my_qna_counts').abortSignal(signal).maybeSingle()), cnt => {
+    const w = (cnt.data && cnt.data.waiting) || 0, dn = (cnt.data && cnt.data.done) || 0;
+    if (w) $('qnaBadge').innerHTML = '<span class="tag warn">답변 기다리는 내 질문 ' + w + '</span>';
+    else if (dn) $('qnaBadge').innerHTML = '<span class="tag ok">처리된 내 질문 ' + dn + '</span>';
+  });
+  show('mkBadge', KIT.myVideos().then(data => ({ data })), vids => {
+    const n = (vids.data || []).length, fresh = (vids.data || []).filter(v => !Number(v.watched_pct) && !v.last_viewed_at && !(Number(v.view_count) > 0)).length;
+    if (n) $('mkBadge').innerHTML = '<span class="tag brand">볼 수 있는 영상 ' + n + '</span>' + (fresh ? ' <span class="tag warn">새 영상 ' + fresh + '</span>' : '');
+    else $('mkDs').textContent = '지금 볼 수 있는 보강 영상이 없어요.';
+  });
+  }
+
+  const dlg = $('pwDlg');
+  let forced = !!ctx.me.must_change_pw;            // 선생님이 정해 준 비밀번호 그대로면 바꿀 때까지 닫지 못한다(서버도 그때까지 질문·영상을 막는다)
+  let pwBusy = false;                              // 바꾸는 중에는 창을 닫지 못하게(결과·다시 할 일을 이 창에 보여 준다)
+  let pwDone = false;                              // 바꾸기를 끝내고 새로 고침을 기다리는 중(그 사이 또 바꾸지 못하게 — 예약된 새로 고침이 두 번째 변경을 끊지 않게)
+  // 같은 학생의 새 로그인은 변경 작업이 끝난 뒤 프로필·첫 비밀번호 표시부터 다시 읽는다
+  checkMenu = () => {
+    if (pwBusy || pwDone || !replaced()) return;
+    pwDone = true;
+    $('pw0').value = $('pw1').value = $('pw2').value = '';
+    location.reload();
+  };
+  checkMenu(); if (pwDone) return;
+  dlg.addEventListener('cancel', e => { if (forced || pwBusy) e.preventDefault(); });
+  // 브라우저가 Esc 로 강제로 닫아도(크롬은 cancel 을 막지 못하게 할 때가 있음) 바꾸기 전까지 다시 띄운다
+  dlg.addEventListener('close', () => { if (forced || pwBusy) setTimeout(() => { if (!dlg.open) openDlg(dlg); }, 0); });
+  function openPw(){ $('pw0').value = $('pw1').value = $('pw2').value = ''; $('pw0Wrap').style.display = forced ? 'none' : ''; $('pwMsg').textContent = ''; $('pwCancel').style.display = forced ? 'none' : ''; $('pwOut').style.display = forced ? '' : 'none'; $('pwSub').textContent = (forced ? '처음 받은 비밀번호는 바꿔야 해요. 나만 아는 비밀번호로 정해 주세요. ' : '') + '6자 이상, 영문·숫자를 섞으면 좋아요(학원 규칙에 따라 대문자·소문자·기호까지 필요할 수 있어요 — 안 되면 섞어 보세요).'; openDlg(dlg); }
+  $('pwBtn').onclick = openPw;
+  $('pwCancel').onclick = () => { if (!forced && !pwBusy) closeDlg(dlg); };
+  dlg.addEventListener('close', () => { if (!pwBusy) $('pw0').value = $('pw1').value = $('pw2').value = ''; });   // 닫으면 입력한 비밀번호를 칸에 남기지 않는다
+  $('pwOut').onclick = () => {
+    forced = false;
+    if (KIT.storedUid()) KIT.logoutFor({ uid: ctx.session.user.id, sid: menuSid, mark: menuMark });
+    else logout();
+  };
+  const pwTimeout = new Error('timeout');
+  async function pwWait(job, controller){
+    let timer;
+    try {
+      return await Promise.race([job, new Promise((_, reject) => {
+        timer = setTimeout(() => { reject(pwTimeout); if (controller) controller.abort(); }, 20000);
+      })]);
+    } finally { clearTimeout(timer); }
+  }
+  // 바꾸는 동안 세 칸을 잠근다(누른 뒤 칸을 고쳐도 서버에는 처음 값이 가므로 — 화면과 실제 값이 달라지지 않게)
+  const pwLock = on => {
+    ['pw0', 'pw1', 'pw2'].forEach(k => { $(k).readOnly = on; });
+    $('pwCancel').style.display = forced || on ? 'none' : '';
+    $('pwOut').style.display = forced || on ? '' : 'none';
+  };
+  $('pwSave').onclick = async () => {
+    checkMenu();
+    if (pwBusy || pwDone) return;
+    pwBusy = true; $('pwCancel').disabled = true; pwLock(true);
+    try { await savePw(); } finally { pwBusy = false; checkMenu(); if (!pwDone && $('pwCancel')) { $('pwCancel').disabled = false; pwLock(false); } }
+  };
+  // 첫 비밀번호부터 바꾼다. 반·질문·영상 수는 변경 뒤 새로 열린 화면에서 읽는다
+  if (forced) openPw(); else loadCounts();
+  // 로그인 화면에 새 아이디를 알릴 때는 주소가 아니라 이 탭의 일회성 기록으로(방문 기록에 남지 않게)
+  //  changed: 아이디가 바뀐 것이 확실할 때만 «바뀌었어요»라고 알린다(그 밖에는 지금 아이디를 칸에 넣어 주기만)
+  async function savePw() {
+    const me = ctx.session.user.id, since = menuMark, startSid = menuSid;
+    // 비밀번호 변경으로 기존 로그인이 사라질 수 있다. 새 로그인이나 명시적인 로그아웃은 구별한다
+    const same = () => {
+      const uid = KIT.storedUid();
+      return !KIT.authGone() && KIT.logoutMark() === since && (!uid || (uid === me && KIT.storedSid() === startSid));
+    };
+    const leave = () => { if (replaced()) { KIT.quietAuth(false); return; } document.body.innerHTML = ''; KIT.quietAuth(false); location.replace('login.html'); };
+    const toLogin = (q, id, changed) => { if (!same()) { leave(); return; } try { sessionStorage.removeItem('kit_new_id'); sessionStorage.setItem('kit_new_id', JSON.stringify({ q, id, changed, mark: since, uid: me, sid: startSid, at: Date.now() })); } catch (e) {} location.replace('login.html' + q); };
+    const a = $('pw1').value, b = $('pw2').value, cur = $('pw0').value, m = $('pwMsg');
+    if (!forced && !cur) { m.textContent = '지금 비밀번호를 적어 주세요.'; m.className = 'msg err'; return; }
+    if (!forced && cur === a) { m.textContent = '지금 비밀번호와 다른 비밀번호로 정해 주세요.'; m.className = 'msg err'; return; }
+    if (a.length < 6) { m.textContent = '6자 이상으로 정해 주세요.'; m.className = 'msg err'; return; }
+    if (a !== b) { m.textContent = '두 칸이 서로 달라요.'; m.className = 'msg err'; return; }
+    $('pwSave').disabled = true; m.textContent = '바꾸는 중…'; m.className = 'msg';
+    if (!same() || KIT.storedUid() !== me) { leave(); return; }
+    // 바꾸기 직전에 이 화면의 계정이 지금 로그인한 계정과 같은지 확인(다른 탭에서 계정을 바꿨으면 중단)
+    const cu = await pwWait(sb.auth.getUser()).catch(e => ({ error: e, data: {} }));
+    //  연결 오류(상태 번호 없음·5xx)는 «로그인 끝남»이 아니다 — 보내지 않았다고 알리고 그대로 둔다
+    if (!same()) { leave(); return; }
+    const cst = cu.error ? Number(cu.error.status || 0) : 0;
+    if (cu.error && (!cst || cst >= 500 || cst === 429)) { m.textContent = '연결이 끊겨 비밀번호 바꾸기를 보내지 않았어요(비밀번호는 그대로예요). 인터넷 연결을 확인하고 다시 눌러 주세요.'; m.className = 'msg err'; $('pwSave').disabled = false; return; }
+    if (cu.error || !cu.data.user || cu.data.user.id !== ctx.session.user.id) { $('pw0').value = $('pw1').value = $('pw2').value = ''; location.replace('login.html'); return; }
+    // 다시 로그인할 때는 서버에서 방금 읽은 이메일(=지금 아이디)로 한다 — 화면을 연 뒤 선생님이 아이디를 바꿨을 수 있다
+    let email = cu.data.user.email || ctx.session.user.email;
+    // 서버가 «비밀번호를 바꾼 시각»을 적는다 — 결과를 모를 때 이 값이 바뀌었는지로 실제로 바뀌었는지 본다(새 비밀번호 로그인 성공만으로 단정하지 않음)
+    //  바꾸기 전 값을 못 읽으면(연결) 비교하지 않는다 — 화면을 연 때의 옛 값과 비교해 «바뀜»으로 잘못 단정하지 않게
+    let base0 = undefined;
+    //  같은 조회의 최신 아이디(login_id)로 로그인 이메일도 맞춘다(계정 확인 직후 선생님이 아이디를 바꿨을 수 있다)
+    try { const b0 = await pwWait(sb.rpc('my_profile').maybeSingle()); if (!b0.error && b0.data) { base0 = b0.data.pw_changed_at || null; if (b0.data.login_id) email = KIT.loginEmail(b0.data.login_id); } } catch (e) {}
+    // 비밀번호 바꾸기는 서버(kit)가 한다 — 선생님이 준 비밀번호와 같은지 서버가 보고, 바꾼 뒤 «처음 비밀번호» 표시를 끈다
+    let err = null, relogin = false, unsure = false, keepErr = false, finishNote = '', finishUnknown = false;
+    // 보내기 직전에 이 화면의 학생 로그인인지 다시 보고, 그 접속 토큰을 요청에 고정한다
+    //  (그 사이 다른 탭에서 다른 학생이 로그인해도 공용 클라이언트가 그 학생의 토큰으로 바꿔 보내지 않게)
+    if (!same()) { leave(); return; }
+    const ss = await pwWait(sb.auth.getSession()).catch(() => null);
+    if (!ss && same()) { m.textContent = '로그인을 확인하지 못해 비밀번호 바꾸기를 보내지 않았어요. 인터넷 연결을 확인하고 다시 눌러 주세요.'; m.className = 'msg err'; $('pwSave').disabled = false; return; }
+    const tok = ss && ss.data && ss.data.session && ss.data.session.user && ss.data.session.user.id === me ? ss.data.session.access_token : '';
+    const sid0 = KIT.sidOf(tok);
+    if (!tok || sid0 !== startSid || !same() || KIT.storedUid() !== me) { leave(); return; }
+    KIT.quietAuth(true);                         // 바꾸면 서버가 이 계정의 로그인을 모두 끝낸다 — 그 알림으로 화면이 지워지지 않게(다른 계정 로그인·다른 탭 로그아웃은 그래도 처리)
+    try {
+      const controller = new AbortController();
+      const { data, error } = await pwWait(sb.functions.invoke('kit', { signal: controller.signal, headers: { Authorization: 'Bearer ' + tok }, body: { action: 'change_my_password', password: a, current_password: forced ? undefined : cur } }), controller);
+      if (error) {
+        err = error.message;
+        const st = error.context && typeof error.context.status === 'number' ? error.context.status : 0;
+        // 서버 응답을 못 받았거나(연결 끊김) 서버가 «바뀌었는지 모름»이라고 하면 새 비밀번호로 먼저 로그인해 본다
+        // 5xx(서버·게이트웨이 시간 초과 504·546 포함)도 바뀌었는지 모르는 것으로 본다 — 새 비밀번호로 해 보고, 안 되면 지금 로그인 그대로
+        if (!st) { unsure = true; err = '인터넷 연결을 확인하고 다시 눌러 주세요.'; }
+        else if (st >= 500) unsure = true;
+        //  서버가 «바뀜(relogin)»을 확정했으면 5xx 라도 «모름»이 아니다 — 마무리만 못 한 것(finish_failed 면 평소 변경은 다시 할 필요 없음)
+        try { const j = await pwWait(error.context.json(), controller); if (j && j.error) err = j.error; if (j && j.relogin) { relogin = true; unsure = false; } if (j && j.uncertain) unsure = true; if (j && j.email) email = j.email; if (j && j.nochange) unsure = false; if (j && j.finish_failed) { finishNote = j.error || '마무리'; finishUnknown = /확인하지 못했어요/.test(finishNote); } } catch (e) { if (e === pwTimeout) throw e; }
+        if (st === 401) { toLogin('?msg=again', KIT.loginIdOf(email), false); return; }
+      }
+      else if (data && data.error) err = data.error;
+      else { relogin = !!(data && data.relogin); if (data && data.email) email = data.email; }
+    } catch (e) {
+      // 요청을 끊어도 서버에서는 이미 바꿨을 수 있다. 늦은 응답으로 다시 로그인하지 않는다
+      if (e === pwTimeout) {
+        if (!same()) { leave(); return; }
+        $('pw0').value = $('pw1').value = $('pw2').value = '';
+        toLogin('?msg=unsure', KIT.loginIdOf(email), String(email).toLowerCase() !== String(ctx.session.user.email).toLowerCase()); return;
+      }
+      err = '인터넷 연결을 확인하고 다시 눌러 주세요.'; unsure = true;
+    }
+    // 서버가 비밀번호를 바꾸며 확정한 로그인 아이디(그 사이 선생님이 바꿨으면 새 아이디)로 다시 로그인하고 알려 준다
+    const newId = String(email).toLowerCase() !== String(ctx.session.user.email).toLowerCase() ? KIT.loginIdOf(email) : '';
+    const curId = KIT.loginIdOf(email);           // 지금 로그인 아이디(바뀌었는지 모를 때도 로그인 화면에 알려 준다)
+    // 그 사이 이 기기에서 다른 계정으로 로그인했으면(다른 탭) 아무것도 건드리지 않고 떠난다 — 그 계정의 로그인을 지우지 않게
+    //  바꾸는 사이 어느 탭에서든 «로그아웃»을 눌렀어도 떠난다(입력한 비밀번호·이름이 든 화면을 남기지 않게)
+    if (!same()) { leave(); return; }
+    // 비밀번호가 바뀌었으면(마무리를 못 했어도) 새 비밀번호로 바로 다시 로그인한다. 바뀌었는지 모르면 새 비밀번호로 해 보고 안 되면 로그인 화면으로
+    if (relogin || unsure) {
+      // 저장하지 않는 따로 만든 클라이언트로 먼저 로그인해 보고, 그 사이 다른 계정이 이 기기에 로그인하지 않았을 때만 넣는다
+      // 이 창이 직접 넣은 로그인은 결과·마무리 안내를 그대로 보여 준다
+      const rs = await KIT.reSignIn(email, a, me, since, sid0, sid => { menuSid = sid; });
+      if (replaced()) { leave(); return; }
+      if (rs === 'other' || KIT.authGone() || KIT.logoutMark() !== since || (rs !== 'ok' && !same())) { leave(); return; }
+      const ok = rs === 'ok';
+      if (ok && unsure && !relogin) {
+        // 새 비밀번호로 들어가짐 — 그래도 원래 비밀번호와 같은 값이었을 수 있다(바뀌지 않음). 서버가 적은 «바꾼 시각»이 새로 적혔는지 본다
+        relogin = true; err = null;
+        let pr = null; try { pr = await pwWait(sb.rpc('my_profile').maybeSingle()); } catch (e) {}
+        const changed = pr && !pr.error && pr.data && (pr.data.pw_changed_at || null) !== base0;
+        //  «새 비밀번호로 로그인됨»과 «서버가 바뀐 것을 끝까지 기록함»은 따로 알린다 — 확인하지 못한 것을 «바꿨어요»로 바꾸지 않는다
+        if (!pr || pr.error || !pr.data || base0 === undefined) { keepErr = true; err = '지금 «새 비밀번호»로 로그인은 돼요 — 다음부터 이 비밀번호를 쓰세요. 다만 바뀐 것이 서버에 끝까지 기록됐는지 확인하지 못했어요(다른 기기의 로그인이 남아 있을 수 있어요). 걱정되면 새로 고친 뒤 다른 새 비밀번호로 한 번 더 바꿔 주세요.'; }
+        else if (forced && pr.data.must_change_pw) err = '처음 받은 비밀번호 표시가 아직 남아 있어요. 같은 새 비밀번호로 한 번 더 «바꾸기»를 눌러 주세요(처음 받은 비밀번호와 같으면 다른 비밀번호로 정해 주세요).';
+        else if (!changed) { keepErr = true; err = '지금 «새 비밀번호»로 로그인은 돼요 — 다음부터 이 비밀번호를 쓰세요. 다만 서버에 비밀번호를 바꾼 기록이 없어 끝까지 바뀌었는지 확인하지 못했어요(원래 비밀번호와 같은 값이었거나 마무리가 덜 됐을 수 있어요). 다른 기기의 로그인이 남아 있을 수 있으니, 걱정되면 다른 새 비밀번호로 한 번 더 바꿔 주세요.'; }
+      }
+      else if (!ok && relogin) {
+        // 지울 때도 로그인 잠금 안에서, 지금 저장된 로그인이 이 학생 것일 때만(다른 학생 로그인을 지우지 않게)
+        //  같은 학생이라도 그 사이 다른 탭에서 새로 로그인한 세션(번호가 다름)은 지우지 않는다
+        await KIT.timed(signal => KIT.authLock(() => {
+          if (!signal.aborted && same() && KIT.storedUid() === me && KIT.storedSid() === sid0) { try { localStorage.removeItem('kit-auth'); } catch (e) {} }
+        })).catch(() => {});
+        if (!same()) { leave(); return; }
+        //  마무리를 못 한 경우를 로그인 화면에도 알린다(첫 비밀번호면 «한 번 더», 평소 변경이면 «다시 바꿀 필요 없음»)
+        toLogin('?msg=' + (unsure ? 'unsure' : 'changed') + (!unsure && finishUnknown ? '&fin=check' : !unsure && finishNote ? '&fin=1' : !unsure && err && /한 번 더/.test(err) ? '&again=1' : ''), curId, !!newId); return;
+      } else if (!ok && unsure) {
+        if (rs === 'fail') { toLogin('?msg=unsure', curId, !!newId); return; }
+        // 새 비밀번호로는 안 들어가짐 — 지금 로그인이 살아 있으면 그대로(안 바뀐 것), 끊겼으면 로그인 화면에서 둘 다 해 보게
+        const cu2 = await pwWait(sb.auth.getUser()).catch(() => null);
+        if (!cu2 || cu2.error || !cu2.data || !cu2.data.user || cu2.data.user.id !== me) { toLogin('?msg=unsure', curId, !!newId); return; }
+      }
+    }
+    KIT.quietAuth(false);
+    if (KIT.authGone() || KIT.logoutMark() !== since || KIT.storedUid() !== me || !$('pwSave')) return;
+    $('pwSave').disabled = false;
+    // 자동 재로그인 뒤에도 마무리가 불확실하면 새로 읽은 첫 비밀번호 표시를 따른다
+    if (relogin && finishUnknown) err = null;
+    if (err && relogin && !forced && !keepErr) err = null;   // 평소 변경은 마무리할 것이 없다(비밀번호는 이미 바뀜)
+    if (err && relogin && !keepErr && !/한 번 더/.test(err)) err = '비밀번호는 새것으로 바뀌었어요(새 비밀번호로 다시 로그인했어요). 마무리만 못 했으니 같은 새 비밀번호로 한 번 더 «바꾸기»를 눌러 주세요.';
+    if (err) { m.textContent = (/rate|too many|429/i.test(err) ? '지금 바꾸는 사람이 많아요. 1~2분 뒤에 다시 «바꾸기»를 눌러 주세요.' : err) + (newId ? ' (아이디가 «' + newId + '»(으)로 바뀌어 있어요 — 다음 로그인 때 새 아이디를 써요.)' : ''); m.className = 'msg err'; $('pw0').value = ''; if (keepErr) $('pw1').value = $('pw2').value = ''; return; }
+    const wasForced = forced; forced = false;
+    pwDone = true; $('pwSave').disabled = true; $('pwCancel').disabled = true;   // 새로 고칠 때까지 잠근다
+    $('pw0').value = $('pw1').value = $('pw2').value = '';                     // 바꾼 비밀번호를 칸에 남기지 않는다
+    m.textContent = '바꿨어요. 다음부터 새 비밀번호로 로그인해요.' + (finishUnknown ? ' 마무리가 됐는지 확인하지 못했어요. 화면이 다시 열린 뒤 비밀번호를 바꾸라는 안내가 다시 나올 때만 한 번 더 바꿔 주세요.' : finishNote ? ' (서버에 바꾼 시각만 적지 못했어요 — 다시 바꿀 필요는 없어요.)' : '') + (newId ? ' 아이디도 «' + newId + '»(으)로 바뀌어 있어요 — 다음 로그인 때 새 아이디를 써요.' : ''); m.className = 'msg ok';
+    setTimeout(() => { if (!KIT.authGone()) { closeDlg(dlg); location.reload(); } }, newId || finishUnknown ? 6000 : 1400);   // 새 로그인으로 화면을 다시 읽는다(막혀 있던 질문·영상 수 포함)
+  }
+})();
+</script>
+</body>
+</html>

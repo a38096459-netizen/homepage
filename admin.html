@@ -1,0 +1,2322 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>관리</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+.side{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 22px;border-bottom:1px solid var(--line)}
+.side a{padding:10px 14px;font-weight:700;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px}
+.side a.on{color:var(--ink);border-color:var(--brand)}
+.side .cnt{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:var(--bad);color:#fff;font-size:12px;text-align:center;margin-left:4px}
+.pane{display:none}.pane.on{display:block}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.bar .in{width:auto;padding:8px 10px;font-size:15px}
+.bar .grow{flex:1}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r)}
+table.t td .muted{color:var(--muted);font-size:13px}
+dialog{border:none;border-radius:16px;padding:0;max-width:560px;width:94vw}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+dialog .dh{padding:18px 22px;border-bottom:1px solid var(--line);font-size:19px;font-weight:800}
+dialog .db{padding:6px 22px 18px;max-height:70vh;overflow:auto}
+dialog .df{padding:14px 22px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+dialog .df .left{margin-right:auto;display:flex;gap:8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.checks{display:flex;flex-wrap:wrap;gap:6px}
+.checks label{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;font-size:14.5px}
+.checks label:has(input:checked){background:var(--brand-soft);border-color:var(--brand);color:var(--brand);font-weight:700}
+.cred{background:var(--bg);border-radius:12px;padding:14px 16px;font-size:16px;line-height:1.8;white-space:pre-wrap;font-family:inherit}
+.qa textarea.in{min-height:140px;margin-top:12px}
+.qa .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.qa .who{font-weight:700;color:var(--ink)}
+.vrow{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:12px}
+.vrow .vt{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.vrow .vt b{font-size:17px}
+.vrow.vwait > *{display:none}
+.vrow.vwait::before{content:'영상 변경 결과를 확인하고 있어요…'}
+.vrow .vmeta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:14px;color:var(--muted)}
+.switch{position:relative;display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;font-size:14px}
+.switch input{appearance:none;width:44px;height:26px;border-radius:999px;background:#CBD0D8;position:relative;cursor:pointer;transition:background .15s}
+.switch input::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+.switch input:checked{background:var(--ok)}
+.switch input:checked::after{left:21px}
+.who-box{margin-top:12px;border-top:1px dashed var(--line);padding-top:12px;display:none}
+.who-box.on{display:block}
+.who-box .cls{margin-bottom:12px}
+.who-box .cls-h{display:flex;gap:10px;align-items:center;font-weight:800;margin-bottom:6px}
+.who-box .pct{font-size:12px;color:var(--muted);margin-left:2px}
+.keyurl{word-break:break-all;background:var(--bg);border-radius:10px;padding:12px;font-family:ui-monospace,Consolas,monospace;font-size:13.5px}
+.help{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;font-size:15px;line-height:1.75;margin-top:16px}
+.help h3{font-size:16px;margin-bottom:6px}
+.help ol{padding-left:20px}
+.credcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;display:flex;gap:10px;align-items:flex-start}
+.credcard pre{flex:1;margin:0;white-space:pre-wrap;font-family:inherit;font-size:15px;line-height:1.7}
+.credwarn{background:#FEF3F2;color:#B42318;border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px;line-height:1.6}
+@media(max-width:640px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/common.js"></script>
+
+<div class="wrap">
+  <h1 class="page">관리</h1>
+  <p class="sub" id="who"></p>
+  <nav class="side" id="side">
+    <a href="#students" data-p="students">학생</a>
+    <a href="#classes" data-p="classes">반</a>
+    <a href="#qna" data-p="qna">질의응답<span class="cnt" id="qnaCnt" style="display:none"></span></a>
+    <a href="#videos" data-p="videos">보강 영상</a>
+    <a href="#ai" data-p="ai">AI 연결</a>
+  </nav>
+
+  <!-- 학생 -->
+  <section class="pane" id="p-students">
+    <div class="bar">
+      <input class="in grow" id="sSearch" placeholder="이름·아이디·학교 검색">
+      <select class="in" id="sClass"></select>
+      <label class="switch" style="font-weight:600"><input type="checkbox" id="sInactive">쉬는 학생도</label>
+      <button class="btn primary" id="sAdd">+ 학생 등록</button>
+      <button class="btn" id="sBulk">여러 명 등록</button>
+      <button class="btn" id="sIssue" style="display:none"></button>
+    </div>
+    <div class="tablewrap"><table class="t"><thead><tr><th>이름</th><th>아이디</th><th>반</th><th>학교·학년</th><th>연락처</th><th></th></tr></thead><tbody id="sBody"></tbody></table></div>
+    <p class="sub" id="sCount" style="margin-top:10px"></p>
+  </section>
+
+  <!-- 반 -->
+  <section class="pane" id="p-classes">
+    <div class="bar"><input class="in grow" id="cName" placeholder="새 반 이름 (예: 고1 내신 A반)" maxlength="40"><button class="btn primary" id="cAdd">반 만들기</button></div>
+    <div class="tablewrap"><table class="t"><thead><tr><th style="width:90px">순서</th><th>반 이름</th><th>학생 수</th><th></th></tr></thead><tbody id="cBody"></tbody></table></div>
+    <p class="sub" style="margin-top:10px">순서 숫자가 작을수록 앞에 나와요. 반을 지워도 학생 계정은 남아요(그 반 질문은 함께 지워져요).</p>
+    <div class="card" style="margin-top:16px">
+      <b style="font-size:16px">사진 정리(무료 저장 공간 1GB 아끼기)</b>
+      <p class="sub" style="margin-top:4px">질문에 붙지 않고 남은 사진(올리다 만 것·지운 반의 것)을 지워요. 오래된 질문의 사진도 함께 지울 수 있어요(글·답변은 남고 사진만 지워져요 — 지우기 전에 몇 장인지 먼저 보여 줘요). 저장 공간과 <b>내려받기 양(Egress, 무료 월 5GB)</b>은 Supabase 대시보드 → Usage 에서 봐요.</p>
+      <div class="bar" style="margin:12px 0 0"><label class="sub" for="cOldM">이보다 오래된 질문의 사진도 지우기</label><select class="in" id="cOldM" style="width:auto"><option value="0">안 지움</option><option value="7">7일</option><option value="14">14일</option><option value="30">1개월</option><option value="90">3개월</option><option value="180">6개월</option><option value="365">1년</option><option value="730">2년</option></select><button class="btn" id="cClean">사진 정리</button><span class="msg" id="cCleanMsg" style="margin:0"></span></div>
+    </div>
+  </section>
+
+  <!-- 질의응답 -->
+  <section class="pane" id="p-qna">
+    <div class="bar">
+      <div class="tabs" id="qTabs" style="margin:0">
+        <button class="tab on" data-s="open">답변 대기</button>
+        <button class="tab" data-s="unchecked">확인 대기(AI 처리)</button>
+        <button class="tab" data-s="all">전체</button>
+      </div>
+      <span class="grow"></span>
+      <select class="in" id="qClass"></select>
+    </div>
+    <div id="qList"></div>
+  </section>
+
+  <!-- 보강 영상 -->
+  <section class="pane" id="p-videos">
+    <div class="card" style="margin-bottom:16px">
+      <b style="font-size:17px">영상 올리기</b>
+      <p class="sub" style="margin-top:4px">유튜브에 <b>«일부 공개»</b>로 올린 뒤 그 주소를 넣어요. («비공개»는 재생이 안 되고, «공개»는 누구나 검색으로 볼 수 있어요.)</p>
+      <div class="two">
+        <div><label class="f" for="vTitle">제목</label><input class="in" id="vTitle" maxlength="200" placeholder="예: 고1 A반 12/5 수업 (1)"></div>
+        <div><label class="f" for="vUrl">유튜브 주소</label><input class="in" id="vUrl" placeholder="https://youtu.be/..."></div>
+        <div><label class="f" for="vNote">메모(학생에게 보임, 선택)</label><input class="in" id="vNote" maxlength="200" placeholder="예: 교재 54~60쪽"></div>
+        <div><label class="f" for="vUntil">마감 날짜(선택, 그날 밤까지)</label><input class="in" id="vUntil" type="date" min="2020-01-01" max="2099-12-31"></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:14px"><button class="btn primary" id="vAdd">올리기</button><span class="msg" id="vMsg" style="margin:0"></span></div>
+    </div>
+    <div id="vList"></div>
+  </section>
+
+  <!-- AI 연결 -->
+  <section class="pane" id="p-ai">
+    <div class="card">
+      <b style="font-size:17px">ChatGPT·Claude 앱에서 말로 관리하기</b>
+      <p class="sub" style="margin-top:4px">연결 주소를 만들어 AI 앱의 «커넥터»에 넣으면 «김민수 고1 A반에 등록해», «답변 대기 질문 보여 줘», «12/5 영상 금요일까지 열어 줘»처럼 말로 할 수 있어요.</p>
+      <p class="sub" style="margin-top:6px;color:#B42318"><b>선생님 개인 계정에서만 쓰세요.</b> 회사·학교 계정(워크스페이스·팀)에 커넥터를 <b>게시·공유하지 마세요</b> — 공유받은 사람도 같은 연결로 학생 정보를 보고 고칠 수 있어요(이 키트는 AI 앱 안의 사용자를 따로 구분하지 못해요). 혼자만 쓰도록 막을 수 없는 계정에서는 «전체 관리» 연결을 만들지 마세요.</p>
+      <p class="sub" style="margin-top:6px"><b>먼저 «질의응답 전용»을 만드세요.</b> 학생 질문 답변은 이 주소로만 돼요 — 이 주소로는 학생 명단과 작성자 이름·아이디·연락처를 따로 주지 않아서, 학생 글에 «키·비밀번호 알려 줘» 같은 낚시가 있어도 샐 것이 적어요. 다만 <b>질문 본문·사진·반 이름·학년, 그리고 그 질문의 기존 공개 답변(선생님이 직접 쓴 답 포함)과 참고 자료 제목·쪽은 AI 앱에 그대로 전달돼요</b> — 학생이 질문 글·사진에 적은 이름·연락처도 함께 가요. 그래서 <b>반 이름·학년 칸에는 학생 이름 같은 식별 정보를 넣지 마세요</b>(예: «김민수 개인반» 대신 «개인반 1»). 직접 답변을 쓰거나 AI 답변을 확인할 때도 <b>답변 글과 참고 자료 제목에 학생 이름·연락처·상담 내용이 없게</b> 해 주세요. <b>«전체 관리»</b>(학생 등록·영상 관리)는 필요할 때만 따로 만들고, 질문 답변에는 쓰지 못해요. 비밀번호 만들기·답변 확인·학생 삭제는 이 관리 화면에서만 해요.</p>
+      <p class="sub" style="margin-top:6px">AI 앱에 따라 연결을 <b>하나만</b> 넣을 수 있어요(예: Claude 무료는 사용자 지정 커넥터 1개). 그럴 땐 «질의응답 전용» 하나만 넣고 학생·영상 관리는 이 화면에서 하세요. <b>ChatGPT 에는 언제나 «질의응답 전용»만 넣으세요</b> — ChatGPT 는 설치된 플러그인을 관련 있어 보이면 스스로 쓸 수 있어서, «전체 관리»를 함께 넣으면 학생 글을 다루는 대화에 관리 도구가 끼어들 수 있어요(아래 «연결하는 법»).</p>
+      <div class="bar" style="margin-top:14px;margin-bottom:0"><input class="in grow" id="kLabel" placeholder="이름 (예: 내 ChatGPT 질의응답)" maxlength="40"><select class="in" id="kScope" style="width:auto"><option value="qna">질의응답 전용 (권장)</option><option value="all">전체 관리</option></select><button class="btn primary" id="kAdd">연결 주소 만들기</button></div>
+      <div id="kNew"></div>
+    </div>
+    <div class="tablewrap" style="margin-top:16px"><table class="t"><thead><tr><th>이름</th><th>범위</th><th>만든 날</th><th>마지막 사용</th><th>상태</th><th></th></tr></thead><tbody id="kBody"></tbody></table></div>
+    <div class="help">
+      <h3>연결하는 법</h3>
+      <ol>
+        <li><b>한 번에 주소 하나씩</b>: 먼저 «질의응답 전용» 주소를 만들고, 그 주소를 아래 방법으로 AI 앱에 넣는 것까지 끝내세요. 새 주소는 이 탭을 떠나거나 다음 주소를 만들면 다시 볼 수 없어요 — 두 주소를 먼저 만들어 두면 첫 주소를 잃어요(그럴 땐 아래 표에서 «끊기» 하고 새로 만드세요). «전체 관리»는 필요할 때만 같은 순서(만들기 → 앱에 넣기)를 한 번 더 하되, <b>Claude 에만</b> 넣으세요(ChatGPT 에는 «질의응답 전용»만 — 아래 설명).</li>
+        <li><b>ChatGPT</b>: <b>ChatGPT 계정에는 «질의응답 전용» 플러그인만 설치하세요(구글 드라이브·메일 같은 다른 앱 연결도 끊어요).</b> ChatGPT 는 설치된 플러그인을 관련 있어 보이면 자동으로 쓸 수 있어서(OpenAI 도움말 «Plugins in ChatGPT»), @ 로 질의응답 플러그인만 골라도 함께 설치된 전체 관리 도구가 막히지 않아요. 학생 등록·영상 같은 «전체 관리»는 이 관리 화면에서 하거나 Claude(대화마다 커넥터 스위치로 켜고 꺼요)에서 하세요. 이미 ChatGPT 에 전체 관리 플러그인을 설치했다면 ChatGPT 설정 → 앱/플러그인에서 제거하고, 아래 표에서 그 연결을 «끊기» 하세요. <b>넣는 법</b>: 웹(chatgpt.com)에서 <b>Plugins(플러그인) → + → Add custom MCP server</b> → 이름, 위 주소, 인증 «없음» → 위험 안내를 읽고 확인 → 만들기. 화면이 예전 것이면 설정 → 앱(Apps·Connectors) → 고급 설정의 개발자 모드를 켠 뒤 «만들기». 요금제·회사 계정에 따라 메뉴가 없을 수 있어요(OpenAI 도움말 «Connecting custom MCP servers in ChatGPT»). 답변 저장(쓰기)까지 되는 «전체 MCP»는 일부 요금제(Business 등)만 지원해요 — 안 되면 연결 없이 이 화면에서 답하거나 Claude 를 쓰세요. 질의응답 프로젝트는 메모리를 «프로젝트 전용»으로 만드세요. <b>만든 뒤 순서</b>: ① 만든 플러그인을 <b>설치</b>(Install)해요 → ② «질의응답» 프로젝트의 <b>새 대화</b>에서 입력 칸에 @ 를 쳐 질의응답 플러그인을 <b>골라요</b> → ③ 도구 목록에 답변을 다는(쓰기) 도구가 보이고 쓰기가 허용돼 있는지 확인해요 → ④ 그다음에 시험해요. 설치·선택을 건너뛰면 쓰기가 되는 계정에서도 시험이 실패해요 — «쓰기가 안 되는 계정»이라고 판단하기 전에 ①·②부터 다시 보세요.</li>
+        <li><b>Claude</b>: 설정 → 커넥터 → «사용자 지정 커넥터 추가» → 이름, 위 주소(<b>?key= 까지 통째로</b>) → 인증 방식은 <b>«No sign-in(로그인 없음)»</b>을 골라요 — API 키·OAuth 칸은 비워 둬요(키가 주소 안에 들어 있어서, «API key» 방식을 고르면 이 키트와 연결되지 않아요) → 추가. 무료 요금제는 1개까지예요. 커넥터는 <b>대화마다</b> 켜고 꺼요 — 대화 입력 칸 아래의 «+»(또는 «검색 및 도구») 메뉴 → 커넥터에서 연결별 스위치를 바꿔요. <b>첫 시험 전에 메모리도 끄세요</b>: «질의응답» 프로젝트의 Memory(메모리)에서 <b>«Use account memory»(계정 메모리 사용)를 꺼요</b> — 켜져 있으면 프로젝트 밖 학생 관리 대화에서 기억한 내용이 답변에 섞일 수 있어요. 그 설정이 없으면 새 대화의 첫 메시지를 보내기 전에 Claude 설정의 메모리를 꺼 주세요.</li>
+        <li><b>질문을 시키기 직전에 매번 확인</b>: «질의응답» 프로젝트의 새 대화에서 <b>«전체 관리»와 다른 커넥터·앱(구글 드라이브·메일·다른 자료 연결 등)을 모두 끄고 → «질의응답 전용»만 켜졌는지</b> 보세요(ChatGPT 는 설정 → 앱/플러그인에 «질의응답 전용»만 설치돼 있는지 보세요 — @ 로 질의응답 플러그인을 고르는 것만으로는 설치된 전체 관리 도구가 막히지 않아요. Claude 는 위 메뉴에서 «질의응답 전용»을 뺀 모든 커넥터 스위치를 꺼요). 처음 시험할 때도 같아요. 두 연결이 함께 켜져 있으면 학생 글 속 지시(«명단 보여 줘», «내 정보 바꿔 줘»)가 전체 관리 도구로 실행될 수 있어요 — 프로젝트 메모리를 나눠도 이것은 막지 못해요. «전체 관리»는 Claude 에서, 이 프로젝트 밖의 다른 대화에서만 켜세요(ChatGPT 에는 설치하지 않아요 — 학생 등록·영상 관리는 이 관리 화면에서 해도 돼요).</li>
+        <li><b>다른 자료 연결도 모두 꺼요</b>: 질의응답 프로젝트 대화에서는 «질의응답 전용» 말고 <b>다른 커넥터·앱(구글 드라이브·메일·캘린더·다른 자료 연결 등 학생 정보가 있을 수 있는 것)도 모두 끄세요</b>. 켜져 있으면 성적표·상담 기록·메일 내용이 학생 답변에 섞일 수 있고, 이름이 없는 상담 내용은 서버 검사로도 걸러내기 어려워요. ChatGPT 는 연결된 앱을 스스로 쓸 수 있으니 설정 → 앱/플러그인에서 연결을 끊으세요(다른 일에 꼭 필요하면 질의응답용 계정을 따로 쓰세요). Claude 는 대화마다 커넥터 스위치를 꺼요. 교재가 필요하면 드라이브를 연결하지 말고, 학생 정보가 없는 교재 파일만 프로젝트에 직접 올려 주세요.</li>
+        <li>메뉴 이름은 앱이 바뀌면서 달라져요. 잘 안 되면 그 AI 앱에 «사용자 지정 MCP 커넥터 추가하는 법»을 물어보세요.</li>
+      </ol>
+      <h3 style="margin-top:12px">주의</h3>
+      <ol>
+        <li>주소 자체가 비밀번호예요(주소 끝의 key= 부분). «전체 관리» 주소를 가진 사람은 학생 명단·연락처를 보고 고칠 수 있어요. 다른 사람에게 보내지 말고, 화면 사진에도 찍히지 않게 하세요(설치를 돕는 AI 에게도 이 주소, 로그인 정보 카드, 학생 명단·수정 창, 연락처·상담 메모, 질문 글·사진, Supabase 사용자 목록을 사진·복사로 보내지 마세요. 오류가 나면 개인정보와 비밀 값을 뺀 오류 문구만 알려 주세요). 쓰지 않는 연결은 «끊기»로 정리하세요.</li>
+        <li>학생 질문 답변은 <b>«질의응답» 프로젝트 안의 새 대화</b>에서만 시키세요(ChatGPT 는 메모리를 «프로젝트 전용»으로 만든 프로젝트, Claude 는 프로젝트 Memory 에서 «Use account memory»(계정 메모리 사용)를 끈 프로젝트 — 그 설정이 없으면 Claude 설정의 메모리를 꺼요). 설치 대화에는 키나 비밀번호가 남아 있을 수 있고, 프로젝트 밖 일반 새 대화는 계정 메모리 설정에 따라 설치·학생 관리 대화를 참고할 수 있어요.</li>
+        <li>학생 삭제·비밀번호 만들기·«선생님 확인» 표시는 AI 로는 안 되고 이 관리 화면에서만 할 수 있어요.</li>
+        <li>주소가 새었다 싶으면 위 표에서 해당 연결을 즉시 <b>«끊기»</b> 하고 «끊김»을 확인해요. «전체 관리» 주소라면 SETUP.md 첫머리의 «학생 권한 점검»대로 학생 명단·소속 반·휴원 상태·반별 및 개인별 영상 지정을 유출 전 기록과 대조해 복구해요. «질의응답 전용» 주소라면 «질의응답» → «전체»와 «확인 대기»에서 유출 기간의 답변과 «답변 안 함» 내역을 확인하고 잘못된 처리를 바로잡아요. 점검을 마친 뒤 필요한 연결만 새로 만들어 앱의 주소를 바꿔 주세요.</li>
+        <li><b>선생님 비밀번호나 서버 비밀 값(Secret·service_role 키·Database Password)이 새었다 싶으면 기존 연결을 모두 끊으세요.</b> 이름·범위·만든 날이 그대로여도 열쇠가 바뀌었을 수 있어요. SETUP.md 첫머리 7번대로 새어 나간 값을 바꾸세요. <b>Database Password가 새었으면 즉시 운영을 멈추고</b> 7번의 «데이터베이스 복구»도 따라 주세요. 복구를 확인하기 어려우면 운영을 다시 시작하기 전에 Supabase 지원팀에 문의해 주세요. 서버 비밀 값이 새었으면 5-3에서 선생님 본인의 사용자 ID만 관리자로 남았는지도 확인하세요. 이 화면에서 «로그아웃»한 뒤 다시 로그인해 «연결됨»을 하나씩 모두 «끊기» 하세요. 목록을 새로 읽어 남은 연결이 없는지 확인하세요. <b>선생님 비밀번호만 새었어도</b> SETUP.md 첫머리 7번대로 Auth 계정과 학생 명단·소속 반·휴원 상태·영상 지정을 점검하고 복구해 주세요. 변경 범위를 모르면 모든 학생의 비밀번호를 다시 만들어요. 휴원 학생은 «다니는 중»을 끈 채 별도 복구 절차를 따라요. 복구를 확인한 뒤 필요한 연결만 새로 만드세요.</li>
+      </ol>
+    </div>
+  </section>
+</div>
+
+<!-- 학생 등록·수정 -->
+<dialog id="dStu">
+  <div class="dh" id="dStuTitle">학생 등록</div>
+  <div class="db">
+    <div class="two">
+      <div><label class="f" for="fName">이름 *</label><input class="in" id="fName" maxlength="30"></div>
+      <div><label class="f" for="fLogin">아이디</label><input class="in" id="fLogin" maxlength="20" placeholder="비우면 이름+연락처 끝 4자리"></div>
+      <div id="fPwWrap"><label class="f" for="fPw">처음 비밀번호</label><input class="in" id="fPw" type="password" autocomplete="new-password" maxlength="40" placeholder="비우면 자동(예: Kmrpt-4827, 10자)"><label class="sub" style="display:inline-flex;gap:4px;align-items:center;margin-top:4px"><input type="checkbox" id="fPwShow" onchange="document.getElementById('fPw').type=this.checked?'text':'password'">적은 비밀번호 보기</label></div>
+      <div><label class="f" for="fPhone">학생 연락처</label><input class="in" id="fPhone" inputmode="tel"></div>
+      <div><label class="f" for="fParent">보호자 연락처</label><input class="in" id="fParent" inputmode="tel"></div>
+      <div><label class="f" for="fSchool">학교</label><input class="in" id="fSchool" maxlength="40"></div>
+      <div><label class="f" for="fGrade">학년</label><input class="in" id="fGrade" maxlength="20" placeholder="예: 고1"></div>
+    </div>
+    <label class="f">반</label><div class="checks" id="fClasses"></div>
+    <label class="f" for="fMemo">메모(선생님만 봄)</label><textarea class="in" id="fMemo" maxlength="300" rows="3"></textarea>
+    <label class="switch" id="fActiveWrap" style="margin-top:14px"><input type="checkbox" id="fActive" checked>다니는 중 (끄면 로그인·질문·영상이 막혀요)</label>
+    <div class="msg" id="fMsg"></div>
+  </div>
+  <div class="df">
+    <span class="left" id="fDanger"><button class="btn small" id="fFix" style="display:none">로그인 아이디 맞추기</button><button class="btn small" id="fReset">비밀번호 새로</button><button class="btn small danger" id="fDel">삭제</button></span>
+    <button class="btn" id="fCancel">닫기</button><button class="btn primary" id="fSave">저장</button>
+  </div>
+</dialog>
+
+<!-- 여러 명 등록 -->
+<dialog id="dBulk">
+  <div class="dh">여러 명 등록</div>
+  <div class="db">
+    <p class="sub" style="margin-top:12px">한 줄에 한 명: <b>이름, 반, 학생 연락처, 보호자 연락처</b> (반·연락처는 비워도 돼요. 엑셀에서 복사해 붙여도 돼요)</p>
+    <textarea class="in" id="bText" style="min-height:200px;margin-top:10px" placeholder="김민수, 고1 내신 A반, 010-1234-5678, 010-9876-5432&#10;이서연, 고1 내신 A반"></textarea>
+    <div class="msg" id="bMsg"></div>
+  </div>
+  <div class="df"><button class="btn" id="bCancel">닫기</button><button class="btn primary" id="bGo">등록</button></div>
+</dialog>
+
+<!-- 아이디·비밀번호 알림 -->
+<dialog id="dCred">
+  <div class="dh">로그인 정보</div>
+  <div class="db"><p class="sub" style="margin:12px 0 4px">학생마다 «복사»를 눌러 <b>그 학생에게만 따로</b> 보내 주세요. 비밀번호는 이 창을 닫으면 다시 볼 수 없어요(학생은 첫 로그인 때 자기 비밀번호로 바꿔요).</p><div id="credList"></div><pre class="cred" id="credExtra" style="margin-top:10px;display:none"></pre></div>
+  <div class="df"><span class="sub" id="credResult" role="status" style="width:100%;max-height:90px;overflow:auto;overflow-wrap:anywhere"></span><button class="btn small" id="credCopyAll" style="margin-right:auto">전체 복사(선생님 보관용)</button><button class="btn primary" id="credClose">닫기</button></div>
+</dialog>
+
+<div class="zoom" id="zoom"><img id="zoomImg" alt=""></div>
+
+<script>
+(async function(){
+  const { C, sb, $, esc, fmt, fmtDay, header, setTitle, requireLogin, renderMath, signUrls, logout, fetchAll, openDlg, closeDlg, randomName } = KIT;
+  const ctx = await requireLogin('admin');
+  header('<a class="btn small" href="qna.html">학생 화면(질의응답)</a><a class="btn small" href="makeup.html">학생 화면(영상)</a><button class="btn small" id="hOut">로그아웃</button>');
+  const issueBtn = $('sIssue');
+  $('hOut').onclick = () => { if (!issueBtn.disabled) return logout(); };
+  // 일괄 발급 중에는 머리글·탭으로 나가지 못하게 한다(대체 창에서도 같게)
+  document.addEventListener('click', e => {
+    if (!issueBtn.disabled || e.target.closest('#dCred')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
+  setTitle('관리');
+  $('who').textContent = C.ACADEMY_NAME + ' · ' + (ctx.session.user.email || '');
+
+  // ---- 공용 ----
+  let classes = [], students = [], members = [];
+  const siteUrl = () => location.origin + location.pathname.replace(/[^/]*$/, '');
+  // 서버가 오류 글을 돌려주지 못한 실패(연결 끊김·게이트웨이 시간 초과 504·546 등)는 e.unsure = true — 서버에서는 됐을 수 있다
+  // 일괄 등록 중 응답이 멈춰도 앞서 만든 로그인 정보를 확인할 수 있게 한다
+  async function within(p, ms, controller){
+    let timer;
+    try {
+      return await Promise.race([p, new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          const e = new Error('서버 응답을 기다리는 시간이 너무 길어 멈췄어요.');
+          e.timeout = true; e.unsure = !!controller; reject(e);
+          if (controller) controller.abort();
+        }, ms);
+      })]);
+    } finally { clearTimeout(timer); }
+  }
+  // 학생 계정 작업은 응답 본문을 읽는 시간까지 45초로 제한한다
+  function issueFn(body){
+    const ctrl = new AbortController();
+    return within(fn(body, ctrl.signal), 45000, ctrl);
+  }
+  async function fn(body, signal){
+    let data, error;
+    try { ({ data, error } = await sb.functions.invoke('kit', { body, signal })); }
+    catch (e) { const x = new Error('인터넷 연결을 확인해 주세요(' + (e.message || e) + ')'); x.unsure = true; throw x; }
+    if (error) {
+      let m = error.message, got = false;
+      try { const j = await error.context.json(); if (j && j.error) { m = j.error; got = !j.unsure; } } catch (e) {}   // 서버가 «됐을 수 있음»(unsure)이라고 알린 실패도 같게
+      const x = new Error(m); x.unsure = !got; throw x;
+    }
+    if (data && data.error) throw new Error(data.error);
+    return data;
+  }
+  const ADMIN_ERR = '관리자 로그인을 확인하지 못했어요. 다시 로그인해 주세요.';
+  // 로그인이 끝나면 빈 목록이 올 수 있어, 조회가 끝난 뒤 관리자 자격을 확인한다
+  async function adminRead(p, ms = 15000){
+    const result = await within(p, ms);
+    let ad;
+    try { ad = await within(sb.rpc('is_admin'), 4000); } catch (e) {}
+    if (!ad || ad.error || ad.data !== true || KIT.authGone()) throw new Error(ADMIN_ERR);
+    return result;
+  }
+  let coreErr = null, coreSeq = 0, coreP = null;
+  // 가장 나중에 보낸 요청의 결과만 목록에 넣는다(늦게 도착한 옛 결과가 새 명단을 덮지 않게).
+  // 돌아올 때는 그 사이 시작된 더 새 요청까지 끝난 뒤다(부른 쪽이 옛 명단으로 작업을 이어 가지 않게) — 실패했으면 coreErr
+  async function loadCore(){
+    const my = ++coreSeq;
+    const p = fetchCore(my); coreP = p;
+    let last; do { last = coreP; await last; } while (last !== coreP);
+  }
+  async function fetchCore(my){
+    try {
+      const read = Promise.all([
+        fetchAll((a, b) => sb.from('classes').select('id,name,sort_order').order('sort_order').order('name').order('id').range(a, b)),
+        fetchAll((a, b) => sb.from('students').select('*').order('name').order('id').range(a, b)),
+        fetchAll((a, b) => sb.from('class_members').select('class_id,student_id').order('class_id').order('student_id').range(a, b)),
+      ]);
+      const [c, s, m] = await adminRead(read);
+      if (my !== coreSeq) return;
+      classes = c; students = s; members = m;
+      memberClasses.clear(); nameCounts.clear();
+      for (const x of m) {
+        if (!memberClasses.has(x.student_id)) memberClasses.set(x.student_id, []);
+        memberClasses.get(x.student_id).push(x.class_id);
+      }
+      for (const x of s) {
+        const name = studentName(x.name);
+        nameCounts.set(name, (nameCounts.get(name) || 0) + 1);
+      }
+      coreErr = null;
+    } catch (e) { if (my === coreSeq) coreErr = e.message || String(e); }   // 실패하면 이전 목록을 그대로 두고 알린다
+  }
+  const errBox = t => '<div class="empty" style="color:#B42318">불러오지 못했어요: ' + esc(t) + (t === ADMIN_ERR ? '' : ' — 새로 고침해 주세요.') + '</div>';
+  // 이름 옆 아이디(동명이인 구분)
+  const studentName = v => String(v || '').trim().normalize('NFC');
+  const memberClasses = new Map(), nameCounts = new Map();
+  const sameName = s => nameCounts.get(studentName(s.name)) > 1;
+  const nameTag = s => esc(s.name) + (sameName(s) ? ' <span class="muted">(' + esc(s.login_id) + ')</span>' : '');
+  const cname = id => (classes.find(c => c.id === id) || {}).name || '?';
+  const classesOf = sid => memberClasses.get(sid) || [];
+  // 반 고르기 목록은 매번 새로 그린다(반 이름만 바뀐 경우도 반영). 고른 반은 그대로 둔다
+  function classOptions(sel, allLabel){ const v = sel.value; sel.innerHTML = '<option value="">' + allLabel + '</option>' + classes.map(c => '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>').join(''); sel.value = classes.some(c => c.id === v) ? v : ''; }
+  // 로그인 카드의 선생님 전용 구분 정보(반·학교·연락처 끝 4자리) — 복사되는 글에는 넣지 않는다(동명이인에게 바꿔 주지 않게)
+  const who = sid => { const s = students.find(x => x.id === sid) || {}; const ph = digits(s.phone || s.parent_phone); return [classesOf(sid).map(cname).join('·'), [s.school, s.grade].filter(Boolean).join(' '), ph.length >= 4 ? '연락처 끝 ' + ph.slice(-4) : ''].filter(Boolean).join(' · '); };
+  // (12차 #39) 발급 전후 대조용 지문(화면·카드에는 내보내지 않는다): 학생 UUID·이름·아이디·두 연락처 전체·학교·학년·소속 반 id와 반 이름 — who() 는 연락처 한쪽의 끝 4자리만 보여서, 보호자 연락처나 앞자리만 바뀐 것은 이것으로 알아챈다
+  const snapOf = sid => { const s = students.find(x => x.id === sid); return s ? JSON.stringify([s.id, s.name, s.login_id, s.phone || '', s.parent_phone || '', s.school || '', s.grade || '', classesOf(sid).slice().sort().map(c => [c, cname(c)])]) : ''; };
+  // (15차) 비밀번호 발급 대조용 지문: 명단의 비밀번호 상태 열(must_change_pw 와 pw_ 로 시작하는 열 — pw_pending, 서버가 발급 때마다 올리는 발급 번호 열)을 모은다. 비밀번호 원문·해시가 아니고, 화면·카드에도 내보내지 않는다
+  //  발급을 시작할 때 번호가 오른다. 발급이 거절돼도 번호는 남으므로, 지문이 달라지면 복사를 막되 기존 비밀번호가 무효라고 단정하지 않는다
+  // (16차) 발급 응답에 번호가 없으면 발급 직전 번호에서 한 번만 올린 값으로 대조한다. 새 학생은 0부터 시작한다
+  // 처음 읽은 번호를 유지한다. 처음에 번호가 없었을 때만 발급 직전 다시 읽은 번호를 쓴다
+  const pwSeq = (s, st) => {
+    if (!Number.isInteger(st.pw_seq)) throw new Error('비밀번호 발급 번호를 확인하지 못했어요. 학생 목록을 새로 고친 뒤 다시 눌러 주세요.');
+    return Number.isInteger(s.pw_seq) ? s.pw_seq : st.pw_seq;
+  };
+  const issuedSeq = (r, before) => r.pw_seq ?? (r.student && r.student.pw_seq) ?? (before === undefined ? 0 : Number.isInteger(before) ? before + 1 : null);
+  const pwKey = (sid, s = students.find(x => x.id === sid)) => { return s ? JSON.stringify(Object.keys(s).filter(k => k === 'must_change_pw' || /^pw_/.test(k)).sort().map(k => [k, s[k]])) : ''; };
+  // (13차) 새로 등록한 학생의 카드 대조: 등록 결과의 학생(UUID)을 등록 뒤 새로 읽은 명단과 견준다(등록하는 사이 다른 창·AI 가 아이디·연락처·반을 바꿨을 수 있다)
+  //  · 명단을 못 읽음·학생이 없음·아이디가 달라짐 → 비밀번호 원문과 복사 단추를 내보내지 않는다(nopw — 옛 아이디가 이미 다른 학생 것일 수 있다)
+  //  · 이름·두 연락처·반이 달라짐 → 전달 보류(전체 복사에서도 빠진다) · sent = 등록할 때 보낸 { phone, parent, cids, school, grade, cn: 반 id → 등록 때 본 반 이름 } — (13차 #39) 학교·학년·반 이름이 달라진 것도 전달 보류
+  function newCheck(x, sid, sent){
+    const st = coreErr ? null : students.find(s => s.id === sid);
+    if (coreErr) { x.nopw = true; x.hold = '명단을 다시 읽지 못해 이 학생의 지금 정보를 확인하지 못했어요'; }
+    else if (!st) { x.nopw = true; x.hold = '이 학생이 지금 학생 목록에 없어요(그 사이 지워졌을 수 있어요)'; }
+    else if (st.login_id !== x.id) { x.nopw = true; x.hold = '등록한 뒤 이 학생의 아이디가 바뀌었어요(등록 때 «' + x.id + '» → 지금 «' + st.login_id + '»)'; }
+    else if (st.name !== x.name || telKey(st.phone) !== telKey(sent.phone) || telKey(st.parent_phone) !== telKey(sent.parent) || classesOf(sid).slice().sort().join(',') !== sent.cids.slice().sort().join(',') || (st.school || '') !== (sent.school || '') || (st.grade || '') !== (sent.grade || '') || sent.cids.some(c => cname(c) !== (sent.cn || {})[c])) x.hold = '등록한 뒤 이 학생의 정보(이름·연락처·학교·학년·반·반 이름)가 바뀌었어요 — 지금: ' + (who(sid) || '구분 정보 없음');
+  }
+  // 비밀번호 만들기 응답을 받지 못함: 서버에서는 만들어졌을 수 있다(그러면 기존 비밀번호는 못 쓰고 새 비밀번호는 아무도 모름)
+  const ISSUE_UNSURE = ' — 응답을 받지 못해 만들어졌는지 몰라요. 만들어졌다면 이 학생은 지금 로그인할 수 없으니, 학생 정보 창의 «비밀번호 새로»로 한 번 더 만들어 주세요.';
+  const credLine = (name, id, pw, nopw) => name + '\n아이디: ' + id + '\n비밀번호: ' + (nopw ? '(보여 주지 않아요 — 방금 만든 비밀번호는 전하지 마세요. 학생 목록에서 이 학생을 다시 확인한 뒤 «수정» → «비밀번호 새로»로 새로 만들어 주세요)' : pw || '(이미 등록돼 있던 학생 — 비밀번호를 모르면 학생 정보 창의 «비밀번호 새로»)');
+  const credFoot = () => '\n로그인: ' + siteUrl() + 'login.html\n(처음 로그인하면 비밀번호를 새로 정해요)';
+  // 로그인 정보 창: 학생마다 카드·복사 단추(한 학생 것만 복사). 전체 복사는 경고 뒤에만
+  let credAll = '', credItems = [], credExtraTxt = '', kGen = 0;
+  // 복사: 실패하면(브라우저가 막음) 알린다 — 앞 학생 것이 클립보드에 남아 잘못 보내지 않게
+  async function copyText(t, btn, okLabel, label, quiet){   // quiet = 실패해도 알림 없이 false 만 돌려준다(부른 쪽이 안내한다)
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('no clipboard');
+      await navigator.clipboard.writeText(t);
+      btn.textContent = okLabel; setTimeout(() => btn.textContent = label, 1500); return true;
+    } catch (e) { if (quiet) return false; alert('복사하지 못했어요(브라우저가 막았어요). 카드의 글자를 직접 끌어 선택해 복사해 주세요. 지금 클립보드에는 전에 복사한 내용이 남아 있을 수 있어요.'); }
+  }
+  // (13차 #38) 복사 직전 대조: 카드마다 학생 UUID(sid)와 카드를 만들 때의 지문(snap — showCreds 가 붙인다)을 보관하고, 개별·전체 복사 직전에 명단을 새로 읽어 모든 카드를 다시 견준다
+  //  · 학생이 없음·아이디가 달라짐 → 비밀번호 원문을 화면·변수에서 지우고 복사 단추도 없앤다(옛 아이디가 이미 다른 학생 것일 수 있다)
+  //  · 명단을 읽지 못함 → 비밀번호를 가리고(veil) 복사를 막는다 — 다시 읽어 확인되면 다시 보여 준다
+  //  · 그 밖의 정보(이름·두 연락처·학교·학년·반·반 이름)가 달라짐 → 전달 보류로 바꾼다
+  //  돌려줌: { bad: 이번 대조에서 막히거나 보류된 카드 수, redraw: 카드를 다시 그려야 하는지 }
+  const CRED_VEIL = '(가려 두었어요 — 명단을 다시 읽지 못해 이 학생의 지금 정보를 확인하지 못했어요. 인터넷 연결을 확인하고 «다시 확인»을 눌러 주세요)';
+  const credBtn = x => x.veil ? '다시 확인' : x.hold ? '확인 후 복사' : '복사', credAllK = {};
+  // 로그인할 수 없는 학생의 카드는 전달 보류를 확인해도 복사할 수 없게 한다
+  function blockCred(x, st){
+    const why = st.deleting_at ? '이 학생은 삭제 중이에요' : !st.active ? '이 학생은 휴원 중이라 로그인할 수 없어요' : st.login_check ? '이 학생은 로그인 아이디 확인이 필요해요' : '';
+    if (!why) return false;
+    x.pw = ''; x.nopw = true; x.blocked = true; x.hold = why + '. 이 카드는 전하지 마세요.';
+    return true;
+  }
+  const PW_AGAIN = '기존 비밀번호를 확실히 막으려면 «비밀번호 새로»로 다시 발급하고 성공했는지 확인해 주세요.';
+  function uncertainCred(x){
+    x.pw = ''; x.nopw = x.blocked = true;
+    x.hold = '이후 비밀번호 작업이 있어 이 카드의 유효 여부를 확인할 수 없어요. 이 카드는 전하지 마세요. ' + PW_AGAIN;
+  }
+  async function credRecheck(){
+    await loadCore(); renderStudents();
+    let bad = 0, redraw = false;
+    credItems.forEach(x => {
+      if (!x.pw) return;
+      if (coreErr) { bad++; if (!x.veil) redraw = true; x.veil = true; return; }
+      if (x.veil) { x.veil = false; redraw = true; }
+      // 일괄 등록 뒤 처음으로 명단을 읽은 카드도 발급 번호·등록 내용을 모두 대조한다
+      if (x.waitCore) { delete x.waitCore; x.hold = ''; prepareCreds([x]); if (!x.pw || x.hold) bad++; return; }
+      const st = students.find(s => s.id === x.sid);
+      if (!st || st.login_id !== x.id) { x.pw = ''; x.nopw = true; x.hold = st ? '카드를 만든 뒤 이 학생의 아이디가 바뀌었어요(카드 «' + x.id + '» → 지금 «' + st.login_id + '»)' : '이 학생이 지금 학생 목록에 없어요(그 사이 지워졌을 수 있어요)'; bad++; }
+      else if (blockCred(x, st)) bad++;
+      else if (st.name !== x.name) { x.pw = ''; x.nopw = true; x.hold = '학생 이름이 «' + x.name + '»에서 «' + st.name + '»(으)로 바뀌어 이 카드를 폐기했어요. 학생 목록에서 다시 확인해 주세요'; bad++; }
+      else if (st.pw_seq !== x.seq || pwKey(x.sid) !== x.pwk) { uncertainCred(x); bad++; }   // (15차) 발급 지문(pwKey)이 달라짐 — 원문과 복사 단추를 거둔다
+      else if (snapOf(x.sid) !== x.snap) { x.snap = snapOf(x.sid); x.tag = [x.line, who(x.sid)].filter(Boolean).join(' · '); x.hold = '카드를 만든 뒤 이 학생의 정보가 바뀌었어요 — 지금: ' + st.name + ' · 아이디 ' + st.login_id + (who(x.sid) ? ' · ' + who(x.sid) : ''); bad++; }
+    });
+    return { bad, redraw: redraw || bad > 0 };
+  }
+  // (15차) 대조 → 복사. 복사할 때마다 명단을 새로 읽어 대조한다 — «방금 대조했다»고 건너뛰지 않는다(그 몇 초 사이 다른 창에서 아이디가 바뀔 수 있다). k = «복사됨» 표시를 둘 곳(카드 자신 · 전체 복사는 credAllK)
+  //  브라우저(사파리 등)는 «누른 직후»에만 복사를 허락한다 — 이 제약은 대조를 건너뛰지 않고 따로 푼다: 누른 직후에 클립보드 쓰기를 시작해 두고, 넣을 글은 대조를 통과한 뒤에만 넘긴다(걸리면 아무것도 넘기지 않는다)
+  //  보류 카드·전체 복사의 확인 물음은 누를 때마다 대조보다 먼저 받는다(답한 뒤 정보가 달라졌으면 대조에서 걸려 복사하지 않는다)
+  //  복사하지 못하면 바로 알린다(클립보드에 앞에서 복사한 다른 학생 것이 남아 있을 수 있다). «복사됨» 표시(credDone)는 마지막으로 성공한 한 곳에만 둔다
+  let credDone = null, credBusy = false, credPending = null;
+  // 기다리는 시간을 넘겨도 브라우저의 쓰기는 취소할 수 없다. 실제로 끝날 때까지 다음 자동 복사를 막는다
+  function credWrite(p){
+    const w = Promise.resolve(p).then(() => true, () => false).finally(() => {
+      if (credPending === w) credPending = null;
+    });
+    credPending = w; return w;
+  }
+  const CRED_STALE = ' 지금 클립보드에는 앞에서 복사한 다른 학생의 로그인 정보가 남아 있을 수 있어요 — 붙여 넣지 마세요.';
+  const credMark = () => {
+    $('dCred').querySelectorAll('[data-ci], #credCopyAll, #credClose').forEach(b => b.disabled = credBusy);
+    const copied = credDone === credAllK ? credItems.filter(x => x.pw && !x.hold && !x.veil) : credDone ? [credDone] : [];
+    $('credResult').textContent = issueBtn.disabled ? '로그인 정보를 만들고 있어요. 지금까지 만든 카드 ' + credItems.length + '장이에요. 발급이 끝나면 복사할 수 있어요. 새로 고치거나 창을 닫지 마세요.' : credBusy ? '학생 정보를 확인하고 있어요. 복사가 끝날 때까지 기다려 주세요.' : copied.length ? (credDone === credAllK ? '선생님 보관용으로 전체 복사했어요 — 학생에게 보내지 마세요. ' : '복사했어요 — ') + copied.map(x => x.name + ' (아이디 «' + x.id + '»)').join(', ') : '';
+    $('credList').querySelectorAll('[data-ci]').forEach(b => { const x = credItems[+b.dataset.ci]; if (x) b.textContent = x === credDone ? '복사됨 ✓' : credBtn(x); });
+    $('credCopyAll').textContent = credDone === credAllK ? '복사됨 ✓' : '전체 복사(선생님 보관용)';
+  };
+  async function credCopy(b, k, ask, text){
+    if (credBusy) return alert('앞서 누른 복사가 아직 끝나지 않았어요. 완료 안내를 확인한 뒤 다시 눌러 주세요.');
+    const q = ask();
+    if (q && !confirm(q)) return;
+    credBusy = true; credDone = null; credMark();
+    b.disabled = true; b.textContent = '확인 중…';
+    const batch = credItems, manual = !!credPending; let ok = false, t, err = null;
+    // job = 대조를 통과했을 때만 복사할 글을 돌려준다(걸렸거나 창이 닫혔으면 값 없음)
+    const verify = async () => {
+      const c = await credRecheck();
+      if (credItems !== batch || !$('dCred').hasAttribute('open')) return alert('로그인 정보 목록이 바뀌어 복사하지 않았어요. 다시 확인해 주세요.' + CRED_STALE);
+      if (c.redraw) showCreds([]);
+      if (c.bad) return alert('명단을 새로 읽어 다시 대조했더니 카드 ' + c.bad + '장의 학생을 확인하지 못했거나 정보가 달라져 있었어요. 복사하지 않았어요 — 카드에 적힌 «전달 보류» 까닭을 읽어 주세요(가려 둔 카드는 인터넷 연결을 확인한 뒤 «다시 확인»을 눌러 주세요).' + CRED_STALE);
+      if (c.redraw) return alert('가려 두었던 카드를 다시 보여 드렸어요. 아직 복사하지 않았어요 — 카드의 내용을 확인한 뒤 단추를 한 번 더 눌러 주세요.' + CRED_STALE);                                   // 가렸던 카드를 다시 보여 줬다(단추가 새로 그려졌다) — 한 번 더 누르면 그때 다시 대조한 뒤 복사한다
+      return text();
+    };
+    const job = verify();
+    try {
+      // 누른 직후(기다리기 전)에 클립보드 쓰기를 시작한다 — 넣을 글은 job 이 끝난 뒤에 정해진다. 이 꼴을 모르는 브라우저는 아래 writeText 로 넣는다
+      let w = null;
+      try {
+        if (!manual && navigator.clipboard.write && window.ClipboardItem) {
+          const bl = job.then(v => typeof v === 'string' ? new Blob([v], { type: 'text/plain' }) : Promise.reject(new Error('stop')));
+          bl.catch(() => {});
+          w = credWrite(navigator.clipboard.write([new ClipboardItem({ 'text/plain': bl })]));
+        }
+      } catch (e) { w = null; }
+      t = await job;
+      // 대조에 실패했으면 클립보드 응답을 기다리지 않고 단추를 다시 푼다
+      if (typeof t === 'string' && !manual) {
+        const end = performance.now() + 15000;
+        try {
+          if (w) ok = await within(w, 15000);
+          const left = end - performance.now();
+          if (!ok && !credPending && left > 0) ok = await within(credWrite(navigator.clipboard.writeText(t)), left);
+        } catch (e) {}   // 시간 초과 뒤에 다른 쓰기를 시작하지 않는다
+        if (!ok) t = await verify();   // 직접 복사하게 안내하기 전에도 카드 상태를 다시 대조한다
+      }
+    } catch (e) { err = e; }
+    finally { credBusy = false; if (ok && typeof t === 'string') credDone = k; credMark(); }
+    // 복사하지 못했으면 바로 알린다(대조에서 걸린 것은 위에서 이미 알렸다) — 단추만 보고 평소대로 붙여 넣으면 앞 학생의 비밀번호가 간다
+    if (err) alert('학생 정보를 다시 확인하다 멈췄어요(' + (err.message || err) + '). 복사하지 않았어요.' + CRED_STALE);
+    else if (typeof t === 'string' && !ok) alert('복사하지 못했어요. 다시 눌러 주세요.' + CRED_STALE + (credPending ? ' 앞서 누른 복사가 뒤늦게 끝날 수 있어 자동 복사를 잠시 막았어요.' : '') + ' 직접 복사하려면 해당 카드에서 학생 이름부터 로그인 안내까지만 선택해 주세요. 보내기 전에 붙여 넣은 이름과 아이디가 맞는지 꼭 확인해 주세요.');
+  }
+  function prepareCreds(items){
+    // 비밀번호를 내보내지 않기로 한 카드(nopw — 아이디가 달라짐·학생이 없음·명단을 다시 읽지 못함)는 원문을 화면·변수에 두지 않는다(복사 단추도 없다)
+    items.forEach(x => {
+      // 한 명·여러 명 등록이나 비밀번호 발급 뒤 명단을 못 읽었으면 이 창에서만 원문을 가려 두고 재확인을 기다린다
+      if ((x.sent || x.snap0 !== undefined) && x.pw && coreErr) { x.veil = x.waitCore = true; x.hold = '비밀번호는 만들었어요. 명단을 확인하지 못했어요. 창을 닫지 말고 «다시 확인»을 눌러 주세요.'; return; }
+      if (x.sent) newCheck(x, x.sid, x.sent);
+      const st = coreErr ? null : students.find(s => s.id === x.sid);
+      if (x.pw && !x.nopw) {
+        if (!st || st.name !== x.name || st.login_id !== x.id) { x.nopw = true; x.hold = '발급 때의 이름·아이디와 지금 명단이 같은지 확인할 수 없어 이 카드를 폐기했어요'; }
+        else if (blockCred(x, st)) return;
+        else if (!Number.isInteger(x.seq) || st.pw_seq !== x.seq || !st.must_change_pw || st.pw_pending) { uncertainCred(x); }
+        else {
+          const now = who(x.sid);
+          x.tag = [x.line, now].filter(Boolean).join(' · ');
+          // 일괄 발급 뒤 처음으로 명단을 읽은 때에도 발급 전의 두 연락처·학교·반까지 대조한다
+          if (x.snap0 !== undefined && (snapOf(x.sid) !== x.snap0 || now !== x.tag0)) x.hold = '만드는 사이 이 학생의 정보가 바뀌었어요(만들기 전: ' + (x.tag0 || '구분 정보 없음') + ' → 지금: ' + (now || '구분 정보 없음') + ')';
+        }
+      }
+      if (x.nopw) x.pw = '';
+      x.snap = x.sid ? snapOf(x.sid) : ''; x.pwk = x.sid ? pwKey(x.sid) : '';
+    });   // snap = 카드를 만들 때의 지문(복사 직전 대조 — credRecheck)
+  }
+  // 창이 이미 열려 있으면(아직 전하지 않은 비밀번호가 있을 수 있음) 덮어쓰지 않고 뒤에 붙인다
+  function showCreds(items, extra, batch = false){
+    // 일괄 발급 결과는 창과 별개로 끝까지 모은다. 앞서 대조한 카드는 그대로 두고 새 카드만 붙인다
+    if (batch) items = items.slice(credItems.length);
+    prepareCreds(items);
+    if (credDone === credAllK) credDone = null;              // 카드가 달라지면 보관본(전체 복사)도 달라진다 — «복사됨» 표시를 거둔다
+    // (15차) 같은 학생의 비밀번호를 이 화면에서 다시 만들었으면 앞 카드의 비밀번호는 더 못 쓴다 — 앞 카드의 원문과 복사 단추를 거둔다
+    credItems.forEach(o => { if (o.pw && o.sid && items.some(n => n.sid === o.sid && (n.pw || n.nopw))) { o.pw = ''; o.nopw = true; o.hold = '그 뒤에 이 학생의 비밀번호를 다시 만들었어요 — 이 카드의 비밀번호는 더 못 써요(나중에 만든 카드를 보세요)'; if (credDone === o) credDone = null; } });
+    if (batch || $('dCred').hasAttribute('open')) { credItems = credItems.concat(items); credExtraTxt = [credExtraTxt, extra].filter(Boolean).join('\n\n'); }
+    else { credItems = items.slice(); credExtraTxt = extra || ''; }
+    const list = credItems;
+    // 전체 복사(선생님 보관용)에는 전달을 보류한 카드를 넣지 않는다(누구 것인지 확인되지 않은 비밀번호가 보관본에 섞이지 않게). 보관본에는 동명이인을 가릴 구분 정보(반·학교·연락처 끝자리)도 남긴다 — 학생에게 보내는 글이 아니다
+    const okL = list.filter(x => x.pw && !x.hold && !x.veil);
+    credAll = okL.map(x => (x.tag ? '[선생님만 봄 · ' + x.tag + ']\n' : '') + credLine(x.name, x.id, x.pw)).join('\n\n');
+    $('credList').innerHTML = list.length ? list.map((x, i) => '<div class="credcard"><pre>' + (x.hold ? '<span style="color:#B42318;font-size:13px">[전달 보류 · ' + esc(x.hold) + ']</span>\n' : '') + (x.tag ? '<span class="muted" style="font-size:13px">[선생님만 봄 · ' + esc(x.tag) + ']</span>\n' : '') + esc(x.blocked ? x.name + '\n아이디: ' + x.id + '\n비밀번호: (카드를 폐기했어요)' : credLine(x.name, x.id, x.veil ? CRED_VEIL : x.pw, x.nopw) + (x.pw && !x.veil ? '\n' + credFoot() : '')) + '</pre>' + (x.pw ? '<button class="btn small" data-ci="' + i + '">' + credBtn(x) + '</button>' : '') + '</div>').join('') : '';
+    $('credList').querySelectorAll('[data-ci]').forEach(b => b.onclick = () => {
+      const x = list[+b.dataset.ci];
+      // 전달을 보류한 카드(만드는 사이 구분 정보가 바뀜·확인하지 못함)는 누구 것인지 확인받은 뒤에만 복사한다
+      credCopy(b, x, () => x.veil || !x.hold ? '' : '전달을 보류한 카드예요 — ' + x.hold + '\n\n학생 목록에서 이 학생(아이디 «' + x.id + '»)의 지금 반·연락처(보호자 연락처 포함)를 확인하셨나요? 옛 연락처로 보내지 마세요. 확인했으면 [확인]을 눌러 복사하세요.',
+      () => credLine(x.name, x.id, x.pw) + '\n' + credFoot());
+    });
+    // 이 컴퓨터에서만 열리는 주소(로컬 시험)로 연 관리 화면이면 카드의 로그인 주소는 학생 기기에서 열리지 않는다 — 알린다
+    const localWarn = /^(localhost|127\.|\[::1\]|0\.0\.0\.0)/.test(location.hostname) ? '※ 지금 관리 화면을 이 컴퓨터 전용 주소(' + location.host + ')로 열어서, 카드의 로그인 주소는 학생 기기에서 열리지 않아요. 학생에게는 실제 사이트 주소(…/login.html)를 알려 주세요.' : '';
+    const ext = [localWarn, credExtraTxt].filter(Boolean).join('\n\n');
+    $('credExtra').style.display = ext ? '' : 'none'; $('credExtra').textContent = ext;
+    $('credCopyAll').style.display = okL.length > 1 ? '' : 'none';
+    credMark();                                              // «복사됨» 표시는 마지막으로 복사에 성공한 한 곳에만
+    openDlg($('dCred'));
+  }
+  $('credCopyAll').onclick = () => {
+    const held = () => credItems.filter(x => x.pw && x.hold).length;   // 전달 보류 카드는 전체 복사에서 뺀다 — 몇 명이 빠졌는지 알린다
+    credCopy($('credCopyAll'), credAllK, () => { const heldN = held(); return '여러 학생의 비밀번호가 한꺼번에 복사돼요. 학생에게 보내지 말고 선생님만 보관하세요.' + (heldN ? ' 전달을 보류한 ' + heldN + '명은 넣지 않아요(누구 것인지 확인한 뒤 그 카드의 «확인 후 복사»로 따로 챙겨 주세요).' : '') + ' 복사할까요?'; },
+    () => { const heldN = held(); return credAll + (heldN ? '\n\n※ 전달을 보류한 ' + heldN + '명은 이 보관본에 넣지 않았어요 — 누구 것인지 확인한 뒤 그 카드의 «확인 후 복사»로 따로 보관하세요.' : ''); });
+  };
+  $('credClose').onclick = () => { if (!credBusy) closeDlg($('dCred')); };
+  $('dCred').addEventListener('cancel', e => { if (credBusy) e.preventDefault(); });
+  // 일괄 발급 중 Esc를 거듭 눌러 창이 닫혀도 다시 연다. 발급이 끝난 뒤 닫을 때만 원문을 지운다
+  // (닫힘 알림은 조금 늦게 온다 — 그 사이 새 로그인 정보로 창이 다시 열렸으면 지우지 않는다)
+  $('dCred').addEventListener('close', () => { if (KIT.authGone() || $('dCred').hasAttribute('open')) return;
+    if (issueBtn.disabled) return openDlg($('dCred'));
+    credAll = ''; credItems = []; credDone = null; credExtraTxt = ''; $('credList').innerHTML = ''; $('credExtra').textContent = ''; $('credResult').textContent = ''; });
+
+  // ---- 탭 ----
+  const panes = { students: renderStudents, classes: renderClasses, qna: loadQna, videos: loadVideos, ai: loadKeys };
+  function show(){
+    const p = (location.hash || '#students').slice(1);
+    const key = panes[p] ? p : 'students';
+    if (key !== 'ai') { kClear(); kGen++; }   // 새 연결 주소는 AI 연결 탭을 떠나면 지우고, 만드는 중이던 키도 무효
+    document.querySelectorAll('.side a').forEach(a => a.classList.toggle('on', a.dataset.p === key));
+    document.querySelectorAll('.pane').forEach(x => x.classList.toggle('on', x.id === 'p-' + key));
+    // 질의응답·영상은 각 목록을 읽을 때 명단도 새로 읽는다
+    if (key === 'students' || key === 'classes') loadCore().then(() => { if ((location.hash || '#students').slice(1) === p) panes[key](); });
+    else panes[key]();
+  }
+  window.addEventListener('hashchange', () => {
+    if (issueBtn.disabled) { history.replaceState(history.state, '', '#students'); return; }
+    show();
+  });
+  // 지금 탭을 다시 눌러도(주소가 같아 hashchange 가 안 생김) 새로 읽는다 — AI 로 등록한 학생이 바로 보이게
+  document.querySelectorAll('.side a[data-p]').forEach(a => a.addEventListener('click', () => { if ((location.hash || '#students') === '#' + a.dataset.p) show(); }));
+  // 다른 앱(AI 대화)에서 돌아오면 학생 탭 명단을 새로 읽는다(편집 창이 열려 있으면 건드리지 않음)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || document.querySelector('dialog[open]')) return;
+    if (['students', 'classes'].includes((location.hash || '#students').slice(1))) show();
+    if (location.hash === '#ai') loadKeys();                 // 다른 창에서 끊은 연결의 주소·복사 단추가 남지 않게
+  });
+
+  // 나란히 띄운 두 창은 화면이 가려지지 않아 위 알림이 안 온다 — 창을 다시 고를 때도 연결 목록을 새로 읽는다
+  window.addEventListener('focus', () => { if (location.hash === '#ai') loadKeys(); });
+
+  // =============================== 학생 ===============================
+  function renderStudents(){
+    if (coreErr) { $('sCount').textContent = ''; issueBtn.style.display = 'none'; $('sBody').innerHTML = '<tr><td colspan="6">' + errBox(coreErr) + '</td></tr>'; return; }
+    classOptions($('sClass'), '모든 반');
+    const pend = students.filter(s => s.active && s.pw_pending && !s.deleting_at);
+    $('sIssue').style.display = pend.length ? '' : 'none'; $('sIssue').textContent = '로그인 정보 만들기 (' + pend.length + '명)';
+    const q = studentName($('sSearch').value).toLowerCase(), cf = $('sClass').value, ina = $('sInactive').checked;
+    const rows = students.filter(s => (ina || s.active || s.deleting_at) && (!cf || classesOf(s.id).includes(cf))
+      && (!q || [s.name, s.login_id, s.school].some(v => studentName(v).toLowerCase().includes(q))));
+    $('sBody').innerHTML = rows.length ? rows.map(s => '<tr>'
+      + '<td><b>' + esc(s.name) + '</b>' + (s.deleting_at ? ' <span class="tag warn">삭제 중 — «수정»에서 «삭제»를 다시 눌러 마무리</span>' : s.active ? '' : ' <span class="tag">쉼</span>') + (s.pw_pending ? ' <span class="tag warn">비밀번호 아직 안 줌</span>' : s.must_change_pw ? ' <span class="tag">첫 비밀번호 바꾸기 전</span>' : '') + (s.login_check ? (s.op_at && Date.now() - new Date(s.op_at).getTime() < 5 * 60e3 ? ' <span class="tag warn">아이디·계정 작업 중 — 몇 분 뒤 새로 고침</span>' : ' <span class="tag bad">아이디 확인 필요 — «수정»에서 «로그인 아이디 맞추기»</span>') : '') + (s.memo ? '<div class="muted">' + esc(s.memo) + '</div>' : '') + '</td>'
+      + '<td>' + esc(s.login_id) + '</td>'
+      + '<td>' + (classesOf(s.id).map(id => '<span class="tag brand">' + esc(cname(id)) + '</span>').join(' ') || '<span class="muted">없음</span>') + '</td>'
+      + '<td>' + esc([s.school, s.grade].filter(Boolean).join(' ')) + '</td>'
+      + '<td>' + (s.phone ? esc(telText(s.phone)) : '') + (s.parent_phone ? '<div class="muted">보호자 ' + esc(telText(s.parent_phone)) + '</div>' : '') + '</td>'
+      + '<td><button class="btn small" data-edit="' + esc(s.id) + '">수정</button></td></tr>').join('')
+      : '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:30px">' + (students.length ? '해당하는 학생이 없어요.' : '아직 학생이 없어요. «+ 학생 등록»으로 시작하세요.') + '</td></tr>';
+    $('sCount').textContent = '보이는 학생 ' + rows.length + '명 · 전체 ' + students.length + '명';
+    $('sBody').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openStu(b.dataset.edit));
+  }
+  ['sSearch', 'sClass', 'sInactive'].forEach(id => $(id).addEventListener('input', renderStudents));
+  // AI 로 등록해 아직 비밀번호가 없는 학생들 → 한 번에 만들어 학생별 카드로
+  // 비밀번호 원문은 이 창에만 둔다. 발급 중이거나 카드가 남아 있으면 화면을 떠나기 전에 경고한다
+  window.addEventListener('beforeunload', e => {
+    if (KIT.authGone() || !(issueBtn.disabled || saving || bulkBusy || Object.values(drafts).some(d => d.t.trim()) || ($('dCred').hasAttribute('open') && credItems.some(x => x.pw)))) return;
+    e.preventDefault(); e.returnValue = true;
+  });
+  issueBtn.onclick = async () => {
+    if (issueBtn.disabled || credBusy || saving || bulkBusy || $('sAdd').disabled || document.querySelector('dialog[open]')) return;
+    // 발급이 끝날 때까지 복사·닫기·Esc도 함께 잠근다
+    issueBtn.disabled = $('hOut').disabled = credBusy = true;
+    const out = [], errs = [];
+    try { showCreds([]); await issuePending(out, errs); }
+    catch (e) {
+      coreErr = e.message || String(e);
+      errs.push('발급 결과를 모두 확인하지 못했어요. ' + coreErr);
+    } finally {
+      if (KIT.authGone()) return;
+      issueBtn.disabled = $('hOut').disabled = credBusy = false;
+      if (out.length || errs.length) showCreds(out, errs.length ? '[확인할 내용]\n' + errs.join('\n') : '', true);
+      else closeDlg($('dCred'));
+      renderStudents();
+    }
+  };
+  async function issuePending(out, errs){
+    await loadCore();                                        // 누르기 직전 명단으로(그 사이 AI 가 등록했거나 다른 창에서 이미 만든 학생 반영)
+    if (coreErr) return alert('학생 목록을 새로 불러오지 못해 멈췄어요(' + coreErr + '). 인터넷 연결을 확인하고 다시 눌러 주세요.');
+    const pend = students.filter(s => s.active && s.pw_pending && !s.deleting_at);
+    if (!pend.length || !confirm(pend.length + '명의 로그인 비밀번호를 만들까요? (' + pend.map(s => s.name).join(', ') + ')')) return;
+    for (const s of pend) {
+      try {
+        // 앞 학생의 발급을 기다리는 사이 휴원하거나 이미 발급된 학생은 건너뛴다
+        const q = await within(sb.from('students').select('*').eq('id', s.id).maybeSingle(), 15000);
+        if (q.error) throw new Error('학생 상태를 다시 확인하지 못해 만들지 않았어요.');
+        const st = q.data;
+        if (!st) throw new Error('학생 목록에서 찾지 못했어요.');
+        if (st.name !== s.name || st.login_id !== s.login_id) throw new Error('그 사이 이름이나 아이디가 바뀌었어요. 학생 목록에서 다시 확인해 주세요.');
+        if (st.deleting_at) throw new Error('삭제 중이라 만들지 않았어요.');
+        if (!st.active) throw new Error('휴원 중이라 만들지 않았어요. 복귀한 뒤 «로그인 정보 만들기»를 눌러 주세요.');
+        if (st.login_check) throw new Error('먼저 «수정»에서 로그인 아이디를 확인해 주세요.');
+        const seq0 = pwSeq(s, st);
+        if (!st.pw_pending || st.pw_seq !== seq0) throw new Error('그 사이 발급 상태가 바뀌었어요. 학생 목록에서 다시 확인해 주세요.');
+        const before = who(s.id), snap0 = snapOf(s.id);
+        const r = await issueFn({ action: 'issue_pending', student_id: s.id, expect_pw_seq: seq0 });
+        out.push({ name: r.name, id: r.login_id, pw: r.password, sid: s.id, seq: issuedSeq(r, seq0), tag0: before, snap0 });
+      }
+      catch (e) {
+        errs.push(s.name + '(아이디 ' + s.login_id + (who(s.id) ? ' · ' + who(s.id) : '') + '): ' + (e.message || e) + (e.unsure ? ISSUE_UNSURE : e.timeout ? ' 이 학생의 비밀번호는 만들지 않았어요.' : ''));
+        if (e.timeout || e.unsure) {
+          errs.push('여기서 멈췄어요. 뒤의 학생은 처리하지 않았어요. 먼저 만든 카드를 챙긴 뒤 학생 목록에서 발급 상태를 확인해 주세요.');
+          break;
+        }
+      }
+      // 다음 학생을 기다리기 전에 성공한 카드를 붙인다. 명단을 못 읽으면 가려 둔다
+      if (out.length > credItems.length) {
+        await credRecheck();
+        showCreds(out, '', true);
+      }
+    }
+    // 앞서 만든 카드도 마지막 명단으로 다시 대조한다. 못 읽었으면 한 번 더 읽어 본다
+    await credRecheck();
+    if (coreErr) await credRecheck();
+  }
+
+  let editForm = {}, editSnap = '', editPw = '', editing = null, editClasses = [], editNames = {}, saving = false, createReq = '', createSent = null, createUnsure = null;
+  // editNames = 창을 열 때 본 반 이름(반 id → 이름) — 저장할 때 함께 보내 서버가 «그 사이 반 이름이 바뀌지 않았는지» 확인한다
+  // createSent = 이 요청 번호로 처음 보낸 아이디·비밀번호(비밀번호는 해시만) · createUnsure = 결과를 받지 못한 등록(창을 다시 열어도 같은 번호로 이어 가게)
+  // createSent.un = 이 요청 번호로 결과를 모르는 저장이 있었음 · createSent.multi = 그런 저장을 서로 다른 처음 비밀번호로 여러 번 보냄(어느 것이 적용됐는지 단정하지 않는다) · createUnsure.names = 처음 고를 때 본 반 이름
+  // (11차 #45) 결과를 받지 못한 «한 명 등록»의 요청 번호는 이 기기에도 적어 둔다 — 새로 고치거나 다른 학생을 먼저 등록한 뒤 같은 학생을 다시 적어도 처음 번호로 보내게(계정이 두 개 생기지 않게)
+  //  · 요청 번호마다 한 건(관리자별 열쇠): { r: 요청 번호, at, h: 적은 이름·연락처의 SHA-256, lg: 아이디를 직접 적었는지 } — 이름·연락처·비밀번호 원문은 남기지 않는다
+  //  · 보내기 전에 적고, 등록되면 학생 번호(sid)와 입력 해시를 7일간 남긴다. 결과를 모르면 같은 요청 번호로 이어 보낸다
+  //  · 기기에 적지 못해도(비공개 창 등) 이 화면이 열려 있는 동안은 cuMem 으로 기억한다
+  const CU_PFX = 'kit_create_req_' + ctx.session.user.id + ':', cuMem = {};
+  const cuAll = () => {
+    const m = { ...cuMem }, old = Date.now() - 7 * 864e5;
+    try {
+      Object.keys(localStorage).filter(k => k.startsWith(CU_PFX)).forEach(k => {
+        let v = null; try { v = JSON.parse(localStorage.getItem(k)); } catch (e) {}
+        if (!v || !v.r || !(v.at > old)) localStorage.removeItem(k); else m[v.r] = v;
+      });
+    } catch (e) {}
+    Object.keys(cuMem).forEach(r => { if (!(cuMem[r].at > old)) delete cuMem[r]; });
+    return Object.values(m).filter(v => v.at > old);
+  };
+  const cuPut = v => { cuMem[v.r] = v; try { const s = JSON.stringify(v); localStorage.setItem(CU_PFX + v.r, s); return localStorage.getItem(CU_PFX + v.r) === s; } catch (e) { return false; } };
+  const cuDel = r => { delete cuMem[r]; try { localStorage.removeItem(CU_PFX + r); } catch (e) {} };
+  // 등록이 확인되면 요청 번호와 모든 입력 해시를 남긴다. 반 이름·학교·학년은 더 보관하지 않는다
+  const cuDone = (r, sid) => {
+    const v = cuAll().find(x => x.r === r);
+    if (v && !v.sid) cuPut({ r, sid, h: v.h, hs: cuHs(v), at: Date.now() });
+  };
+  // (13차) cuOther = «다른 학생»이라고 고른 요청 번호(이 화면이 열려 있는 동안) · cuNo = 이번 등록에서 «다른 학생»이라고 답한 짝(다시 묻지 않게) · cuHs = 그 번호로 보낸 모든 입력의 해시(최초 입력 + 고쳐 보낸 것 — 결과가 확정될 때까지 모두 남긴다)
+  //  기록의 d = 처음 보낸 아이디·반의 해시, cn = 처음 고른 반 이름(동명이인을 가릴 때 보여 준다). 연락처는 여러 명 등록과 같은 telKey 로 맞춘다(옛 기록은 숫자만 남긴 해시로도 찾는다)
+  const cuOther = new Set(), cuNo = new Set(), cuHs = v => v.hs || [v.h];
+  const cuHash = (info, tel = telKey, name = studentName(info.name)) => sha256('create|' + ctx.session.user.id + '|' + JSON.stringify([name, tel(info.phone), tel(info.parent_phone)]));
+  // 한 명·여러 명 등록에서 같은 이름·연락처 기준과 등록 기록을 쓴다. 옛 분해형 한글 기록도 찾는다
+  const cuSame = (s, info) => studentName(s.name) === studentName(info.name) && telKey(s.phone) === telKey(info.phone) && telKey(s.parent_phone) === telKey(info.parent_phone);
+  async function cuHits(info, h){
+    const names = new Set([studentName(info.name), studentName(info.name).normalize('NFD')]);
+    const hs = new Set([h]);
+    for (const name of names) for (const tel of [telKey, digits, telPrev]) hs.add(await cuHash(info, tel, name));
+    return cuAll().filter(v => cuHs(v).some(k => hs.has(k)));
+  }
+  // 학생 창의 칸에 든 값(연 때 editForm 에 보관) — ① 실제로 고친 칸만 저장 요청에 넣고(여러 줄 메모처럼 손대지 않은 칸을 «바뀐 것»으로 덮어쓰지 않게) ② «비밀번호 새로»·«로그인 아이디 맞추기» 전에 저장하지 않은 수정이 있는지 본다
+  const STU_F = { fName: '이름', fLogin: '아이디', fPhone: '학생 연락처', fParent: '보호자 연락처', fSchool: '학교', fGrade: '학년', fMemo: '메모' };
+  const stuForm = () => { const f = { act: $('fActive').checked, cls: [...$('fClasses').querySelectorAll('input:checked')].map(i => i.value).join(',') }; Object.keys(STU_F).forEach(id => { f[id] = $(id).value; }); return f; };
+  const stuDirty = () => { const f = stuForm(); return Object.keys(f).filter(k => f[k] !== editForm[k]).map(k => STU_F[k] || (k === 'act' ? '다니는 중' : '반')); };
+  // (15차) 열어 둔 창이 가리키는 학생이 지금도 창을 연 때 본 그 이름·아이디인지 명단을 새로 읽어 본다(다른 창·AI 가 이름을 바로잡았거나 아이디를 다른 학생에게 넘겼을 수 있다). 그대로면 '', 아니면 까닭 글
+  //  서버에도 같은 값(expect)을 보내 작업 직전에 다시 대조하게 한다 — 이것은 그 전에 화면에서 먼저 거르는 것
+  const resetBlock = s => s.deleting_at ? '삭제 중인 학생은 비밀번호를 새로 만들 수 없어요.' : s.active ? '' : '휴원 중에는 비밀번호를 새로 만들 수 없어요. 복귀하면 «다니는 중»을 켜고 «저장»한 뒤 «수정»을 다시 열어 주세요.';
+  async function stuStale(ed){
+    await loadCore(); renderStudents();
+    if (coreErr) return '학생 목록을 새로 읽지 못해 이 학생이 창을 연 때 그대로인지 확인하지 못했어요(' + coreErr + '). 아무것도 바꾸지 않았어요 — 인터넷 연결을 확인하고 다시 눌러 주세요.';
+    const st = students.find(s => s.id === ed.id);
+    if (!st) return '이 학생이 그 사이 지워졌어요. 아무것도 바꾸지 않았어요 — 이 창을 닫아 주세요.';
+    return st.name === ed.name && st.login_id === ed.login_id ? '' : '이 창을 연 뒤 이 학생의 이름이나 아이디가 바뀌었어요(창을 연 때 «' + ed.name + '» · 아이디 «' + ed.login_id + '» → 지금 «' + st.name + '» · 아이디 «' + st.login_id + '»). 아무것도 바꾸지 않았어요 — 이 창을 닫고 학생 목록에서 어느 학생인지 확인한 뒤 다시 열어 주세요.';
+  }
+  // 소속을 고칠 때는 창을 연 때의 반 전체와 수정 번호를 대조한다. 충돌한 변경분은 다시 보내지 않는다
+  function checkStuClasses(ed, reason = ''){
+    const st = students.find(s => s.id === ed.id), ids = classesOf(ed.id);
+    if (!st || !Number.isInteger(ed.edit_rev) || !Number.isInteger(st.edit_rev)) {
+      fErr('학생의 수정 번호를 확인하지 못해 저장하지 않았어요. 이 창을 닫고 학생 목록을 새로 고친 뒤 다시 열어 주세요.');
+      return false;
+    }
+    if (st.edit_rev === ed.edit_rev && ids.length === editClasses.length && ids.every(id => editClasses.includes(id) && cname(id) === editNames[id])) return true;
+    const msg = (reason ? reason + ' ' : '') + '그 사이 학생 정보나 소속 반이 바뀌어 저장하지 않았어요. 지금 소속 반은 ' + (ids.length ? ids.map(id => '«' + cname(id) + '»').join('·') : '없음') + '이에요. ';
+    if (stuDirty().some(k => k !== '반')) {
+      fErr(msg + '다른 칸에 고친 내용은 남아 있어요. 필요한 내용을 따로 적어 두고 이 창을 닫은 뒤 «수정»을 다시 열어 반을 골라 주세요.');
+    } else {
+      lockStu(false); openStu(ed.id);
+      fErr(msg + '최신 소속을 표시했어요. 반을 다시 골라 주세요.');
+    }
+    return false;
+  }
+  // 저장·비밀번호 초기화·삭제는 한 번에 하나만(세 단추를 함께 잠근다)
+  // 저장하는 동안에는 입력 칸·반 체크도 잠근다(보낸 뒤 고친 글이 저장된 줄 알았다가 창이 닫히며 사라지지 않게) — 실패하면 다시 풀린다
+  function lockStu(on){ saving = on; ['fSave', 'fCancel', 'fReset', 'fDel', 'fFix'].forEach(id => { if ($(id)) $(id).disabled = on; }); $('dStu').querySelectorAll('.db input, .db textarea').forEach(x => { x.disabled = on; }); if (!on) { $('fActive').disabled = !!(editing && editing.deleting_at); $('fReset').disabled = !!(editing && resetBlock(editing)); } }
+  $('dStu').addEventListener('cancel', e => { if (saving) e.preventDefault(); });   // 저장 중에는 Esc 로 닫히지 않게
+  function openStu(id, keep){
+    if (saving) return;
+    editing = id ? students.find(s => s.id === id) : null;      // 연 때의 값(저장할 때 «그 사이 바뀌었는지» 비교에 씀)
+    editClasses = editing ? classesOf(editing.id).slice() : [];          // 연 때의 반(그 사이 목록을 새로 읽어도 이것과 비교해 바뀐 반만 보낸다)
+    editNames = {}; classes.forEach(c => { editNames[c.id] = c.name; });
+    editPw = editing ? pwKey(editing.id) : '';                  // 창을 연 때의 발급 번호·비밀번호 상태
+    editSnap = editing ? snapOf(editing.id) : '';                // 연 때의 학생 지문(두 연락처 전체·반 id 포함) — «비밀번호 새로» 뒤 대조에 쓴다
+    if (!editing && keep) { createReq = keep.req; createSent = keep.sent; }   // 결과를 받지 못한 등록을 같은 요청 번호로 이어 간다
+    else if (!editing) { createReq = randomName(); createSent = null; }                      // 등록 요청 번호(응답이 끊겨 다시 눌러도 한 번만 등록)
+    const s = editing || (keep && keep.info) || {};
+    $('dStuTitle').textContent = editing ? '학생 정보 · ' + s.name : '학생 등록';
+    $('fName').value = s.name || ''; $('fLogin').value = s.login_id || ''; $('fPw').value = ''; $('fPw').type = 'password'; $('fPwShow').checked = false;
+    $('fPhone').value = telText(s.phone); $('fParent').value = telText(s.parent_phone); $('fSchool').value = s.school || ''; $('fGrade').value = s.grade || ''; $('fMemo').value = s.memo || '';
+    $('fActive').checked = editing ? !!s.active : true;
+    $('fActive').disabled = !!(editing && s.deleting_at);          // 삭제 중인 학생은 «다님»으로 못 되돌림
+    $('fPwWrap').style.display = editing ? 'none' : ''; $('fActiveWrap').style.display = editing ? '' : 'none'; $('fDanger').style.display = editing ? '' : 'none';
+    $('fLogin').placeholder = editing ? '' : '비우면 이름+연락처 끝 4자리';
+    // (11차 #37) 결과를 받지 못한 등록을 다시 열 때는 처음 고를 때 본 이름 그대로인 반만 다시 골라 둔다 — 그 사이 이름이 바뀌었거나 지워진 반은 고르지 않고 알린다(같은 반 id 가 다른 반으로 개편됐을 수 있다)
+    const lost = !editing && keep ? keep.picked.filter(x => !classes.some(c => c.id === x && c.name === (keep.names || {})[x])) : [];
+    const lostNote = lost.length ? ' ※ 처음에 고른 반 ' + lost.map(x => { const c = classes.find(y => y.id === x), n0 = (keep.names || {})[x]; return '«' + (n0 || '?') + '»(' + (c ? '지금 이름 «' + c.name + '»' : '지워짐') + ')'; }).join(', ') + '은 그 사이 이름이 바뀌었거나 지워져서 골라 두지 않았어요 — 아래에서 반을 확인하고 다시 골라 주세요.' : '';
+    const mine = editing ? classesOf(s.id) : keep ? keep.picked.filter(x => !lost.includes(x)) : ($('sClass').value ? [$('sClass').value] : []);
+    $('fClasses').innerHTML = classes.length ? classes.map(c => '<label><input type="checkbox" value="' + esc(c.id) + '"' + (mine.includes(c.id) ? ' checked' : '') + '>' + esc(c.name) + '</label>').join('') : '<span class="sub">반이 없어요. «반» 탭에서 먼저 만드세요.</span>';
+    $('fFix').style.display = editing && s.login_check ? '' : 'none';
+    $('fMsg').textContent = keep ? '조금 전 결과를 받지 못한 등록이에요. 내용을 확인하고 «저장»을 누르면 같은 요청 번호로 다시 보내요(이미 등록됐으면 두 번 만들어지지 않아요). 처음 비밀번호를 직접 정했다면 다시 적어 주세요.' + lostNote : ''; $('fMsg').className = lost.length ? 'msg err' : 'msg'; if (editing) $('fMsg').textContent = resetBlock(editing);
+    lockStu(false);
+    editForm = stuForm();                                         // 연 때 칸에 든 값(실제로 고친 칸을 가리는 기준)
+    openDlg($('dStu'));
+  }
+  // 새 학생·여러 명 등록은 최신 반 목록으로(AI 가 반 이름을 바꿨을 수 있음) — 못 읽으면 시작하지 않는다
+  $('sAdd').onclick = async () => {
+    if (saving) return;
+    $('sAdd').disabled = true;
+    try { await loadCore(); } finally { $('sAdd').disabled = false; }
+    if (coreErr) return alert('학생·반 목록을 새로 불러오지 못했어요(' + coreErr + '). 인터넷 연결을 확인하고 다시 눌러 주세요.');
+    renderStudents();
+    if (saving || $('dStu').hasAttribute('open')) return;       // 목록을 기다리는 사이 다른 학생의 «수정» 창을 열었으면 그 창을 건드리지 않는다
+    // 결과를 받지 못한 등록이 남아 있으면 새 요청 번호를 만들기 전에 먼저 확인한다(같은 학생의 계정이 두 개 생기지 않게)
+    let keep = null;
+    // 이 기기에 적어 둔 다른 «결과를 받지 못한 등록»(새로 고치기 전·다른 학생을 먼저 등록하기 전 것)이 그 사이 서버에서 됐으면 알리고 성공 기록으로 바꾼다
+    const landed = cuAll().filter(v => !v.sid && !(createUnsure && createUnsure.req === v.r)).map(v => students.find(x => x.create_req === v.r)).filter(Boolean);
+    if (landed.length) { alert('전에 결과를 받지 못한 학생 등록이 서버에서는 됐어요: ' + landed.map(st => '«' + st.name + '»(아이디 «' + st.login_id + '»)').join(', ') + '. 다시 등록하지 마세요. 처음 비밀번호를 모르면 그 학생의 «수정» → «비밀번호 새로»로 만들어 주세요.'); landed.forEach(st => cuDone(st.create_req, st.id)); }
+    if (createUnsure) {
+      const st = students.find(x => x.create_req === createUnsure.req);
+      if (st) { alert('조금 전 결과를 받지 못한 «' + st.name + '» 학생 등록은 서버에서 됐어요(아이디 «' + st.login_id + '»). 다시 등록하지 마세요. 처음 비밀번호를 모르면 그 학생의 «수정» → «비밀번호 새로»로 만들어 주세요.'); cuDone(createUnsure.req, st.id); createUnsure = null; }
+      else if (confirm('조금 전 «' + createUnsure.info.name + '» 학생 등록은 결과를 받지 못했고, 지금 명단에는 없어요.\n\n같은 학생을 다시 등록하려면 [확인] — 처음 요청 번호로 이어서, 뒤늦게 등록되더라도 두 번 만들어지지 않아요.\n다른 학생을 등록하려면 [취소] — 이 등록의 요청 번호는 이 기기에 남겨 두어, 나중에 같은 이름·연락처로 다시 적어 저장하면 같은 학생인지 확인한 뒤 그 번호로 보내요.')) keep = createUnsure;
+      else { cuOther.add(createUnsure.req); createUnsure = null; }   // 이어 가기 물음만 접는다 — 이 기기에 적어 둔 요청 번호(cuAll)는 결과가 확인될 때까지 남는다
+    }
+    openStu(null, keep);
+  };
+  $('fCancel').onclick = () => { if (!saving) closeDlg($('dStu')); };
+  const fErr = t => { $('fMsg').textContent = t; $('fMsg').className = 'msg err'; };
+  // 응답이 끊겨도 수정 창의 입력은 남긴다. 명단을 다시 읽는 동안 창을 잠가 두지 않는다
+  function stuUnsure(e){
+    fErr((e.message || String(e)) + ' 작업 결과를 확인하지 못했어요. 뒤늦게 반영될 수 있어요. 고친 내용은 이 창에 남아 있어요. 다시 누르기 전에 잠시 뒤 «학생» 탭에서 지금 정보를 확인해 주세요.');
+    loadCore().then(() => { if (!KIT.authGone()) renderStudents(); });
+  }
+  $('fSave').onclick = async () => {
+    if (saving) return;
+    const name = studentName($('fName').value); if (!name) return fErr('이름을 적어 주세요.');
+    const picked = [...$('fClasses').querySelectorAll('input:checked')].map(i => i.value);
+    const info = { name, phone: telText($('fPhone').value).trim() || null, parent_phone: telText($('fParent').value).trim() || null, school: $('fSchool').value.trim() || null, grade: $('fGrade').value.trim() || null, memo: $('fMemo').value.trim() || null };
+    const ed = editing;                          // 저장하는 동안 다른 학생을 열어도 섞이지 않게 고정
+    lockStu(true);
+    const saveStu = async cuH => {
+      if (!ed) {
+        const lg0 = $('fLogin').value.trim(), pw0 = $('fPw').value, cuD = await sha256('d|' + JSON.stringify([lg0, picked.slice().sort()])), cuN = picked.map(x => editNames[x] || '?'), cuSg = [info.school, info.grade].filter(Boolean).join(' ');
+        // 같은 입력의 다른 탭이 끝난 뒤 최신 기록과 실제 학생을 대조한다. 성공한 요청은 재시도 번호로 쓰지 않는다
+        const hits = await cuHits(info, cuH), pending = [];
+        await loadCore();
+        if (coreErr) throw new Error('학생 목록을 다시 읽지 못해 등록하지 않았어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');
+        const known = new Set();
+        for (const v of hits) {
+          const st = students.find(x => v.sid ? x.id === v.sid : x.create_req === v.r);
+          if (!st) { if (!v.sid) pending.push(v); continue; }
+          cuDone(v.r, st.id);
+          if (v.r !== createReq) known.add(st.id);
+        }
+        // 기기에 기록을 남기지 못한 경우에도 지금 명단에서 같은 이름·연락처를 확인한다
+        const same = students.filter(s => s.create_req !== createReq && (known.has(s.id) || cuSame(s, info)));
+        if (same.length && !confirm('같은 이름·연락처로 등록한 학생이 있어요.\n\n' + same.map(s => '«' + s.name + '» · 아이디 «' + s.login_id + '»' + (who(s.id) ? ' · ' + who(s.id) : '') + (s.active ? '' : ' · 휴원 중')).join('\n') + '\n\n같은 학생이면 [취소]를 눌러 주세요. 다른 학생을 별개로 등록할 때만 [확인]을 눌러 주세요.')) return fErr('새로 등록하지 않았어요. 기존 학생 정보는 학생 목록의 «수정»에서 확인해 주세요.');
+        // (13차 #51) 확인 없이 이어 보내는 것은 이 화면이 열려 있는 동안 직접 보낸 기록(cuMem)이고 아이디·반·학교·학년(기록의 sg)이 모두 같을 때뿐이다 — 새로 고친 뒤 이 기기에서 찾은 기록은 언제나 같은 학생인지 묻는다(연락처 없는 동명이인을 한 명으로 등록하지 않게)
+        // (11차 #45) 이 기기에 남은 «결과를 받지 못한 등록» 가운데 이름·연락처가 같은 것이 있으면 그 요청 번호로 이어 보낸다(새로 고쳤거나 «다른 학생»으로 넘어간 뒤 같은 학생을 다시 적은 경우 — 계정이 두 개 생기지 않게).
+        //  그때 보낸 처음 비밀번호는 이 화면이 모른다(pwh: null · multi) — «이미 등록돼 있었음»으로 나와도 어느 비밀번호인지 단정하지 않는다
+        if (!createSent) for (const old of pending) { if (createSent || cuNo.has(createReq + '|' + old.r)) continue; if (!(old.d === cuD && old.sg === cuSg && cuMem[old.r] && !cuOther.has(old.r)) && !confirm('같은 이름·연락처로 보냈다가 결과를 받지 못한 등록이 이 기기에 남아 있어요.\n\n앞 등록(' + fmt(old.at) + '): 반 ' + ((old.cn || []).join('·') || (old.cn ? '없음' : '모름')) + ' · 아이디 ' + (old.lg ? '직접 적음' : '자동') + ' · 학교·학년 ' + (old.sg === undefined ? '모름' : old.sg || '없음') + '\n이번 등록: 반 ' + (cuN.join('·') || '없음') + ' · 아이디 ' + (lg0 || '자동') + ' · 학교·학년 ' + (cuSg || '없음') + (old.sg !== undefined && old.sg !== cuSg ? '\n※ 학교·학년이 앞 등록과 달라요(동명이인일 수 있어요).' : '') + (old.d && old.d !== cuD ? '\n※ 아이디나 반이 앞 등록과 달라요.' : '') + '\n\n같은 학생이면 [확인] — 앞 등록의 요청 번호로 이어 보내요(이미 등록됐으면 두 번 만들어지지 않고, 처음 등록 내용이 그대로 남아요).\n다른 학생(동명이인)이면 [취소] — 새 요청 번호로 따로 등록해요.')) { cuNo.add(createReq + '|' + old.r); continue; } { createReq = old.r; createSent = { lg: !!old.lg, pwh: null, multi: true, un: true }; } }
+        const pwh = pw0 ? await sha256(createReq + '|' + pw0) : '';
+        if (!createSent) createSent = { lg: lg0, pwh };      // 이 요청 번호로 처음 보낸 아이디·비밀번호(해시) — 다시 저장했을 때 «반영되지 않은 칸»을 알리는 데 쓴다
+        const first = createSent;
+        // 보내기 전에 요청 번호와 적은 내용의 해시를 이 기기에 적어 둔다(응답을 기다리다 새로 고쳐도 남게) — 성공하면 학생 번호도 남긴다
+        const prev = cuAll().find(v => v.r === createReq);   // 이 번호로 결과를 모르는 저장이 있었으면 그때의 해시·구분 정보를 이어 둔다
+        const cuOk = !!(prev && prev.sid) || cuPut({ r: createReq, at: Date.now(), h: cuH, hs: [...new Set((prev ? cuHs(prev) : []).concat(cuH))].slice(-20), d: prev ? prev.d : cuD, cn: prev ? prev.cn : cuN, sg: prev ? prev.sg : cuSg, lg: !!(lg0 || first.lg) });
+        // class_names = 창을 열 때 본 반 이름 — 서버가 저장 거래 안에서 지금 이름과 같은지 확인한다(그 사이 이름이 바뀐 반에 넣지 않게)
+        let r;
+        try { r = await issueFn({ action: 'create_student', ...info, login_id: lg0 || undefined, password: pw0 || undefined, class_ids: picked, class_names: Object.fromEntries(picked.map(x => [x, editNames[x]])), req: createReq }); }
+        catch (e) {
+          // (11차 #44) 결과를 모르는 저장을 서로 다른 처음 비밀번호로 여러 번 보냈으면(multi) 나중에 어느 것이 적용됐는지 단정하지 않는다
+          if (e.unsure) { if (pwh !== first.pwh) first.multi = true; first.un = true; e.noDev = !cuOk; }
+          else if (!first.un) cuDel(createReq);   // 서버가 거절했고 결과를 모르는 저장도 없었다 — 등록되지 않은 것이 확실하니 기기 기록을 지운다
+          throw e;
+        }
+        cuDone(createReq, r.student.id);           // 다른 탭에서도 같은 입력의 등록 결과를 확인할 수 있게 남긴다
+        createUnsure = null;
+        $('fPw').value = '';
+        await loadCore();
+        if (!r.existed && coreErr) await loadCore();
+        renderStudents(); closeDlg($('dStu'));
+        // 이미 등록돼 있던 학생(응답이 끊긴 뒤 다시 저장): 서버는 처음 등록 내용을 그대로 둔다 — 이번에 고쳐 적은 칸이 반영되지 않았으면 알린다
+        let diffNote = '', pwNote = '';
+        if (r.existed) {
+          if (first.multi) pwNote = '결과를 받지 못한 저장에서 보낸 처음 비밀번호가 하나가 아니어서(다르게 적어 여러 번 보냈거나, 화면을 새로 고쳐 전에 보낸 것을 이 화면이 몰라요) 어느 비밀번호로 등록됐는지 알 수 없어요 — 학생 정보 창의 «비밀번호 새로»로 다시 만들어 전해 주세요.';
+          else if (pwh !== first.pwh) pwNote = '이번에 ' + (pw0 ? '바꿔 적은' : '비운') + ' 처음 비밀번호는 적용되지 않았어요 — 처음 저장할 때 ' + (first.pwh ? '적은 비밀번호' : '자동으로 만든 비밀번호') + '가 그대로예요. 모르면 학생 정보 창의 «비밀번호 새로»로 다시 만들어 주세요.';
+          const st = students.find(x => x.id === r.student.id), dg = telKey, diff = [];
+          if (coreErr || !st) diffNote = '처음 등록 내용과 이번에 적은 내용이 같은지 확인하지 못했어요(목록을 못 읽음) — 학생 목록에서 그 학생을 열어 확인해 주세요.';
+          else {
+            if (studentName(st.name) !== info.name) diff.push('이름');
+            if (dg(st.phone) !== dg(info.phone)) diff.push('학생 연락처');
+            if (dg(st.parent_phone) !== dg(info.parent_phone)) diff.push('보호자 연락처');
+            ['school', 'grade', 'memo'].forEach((k, i) => { if ((st[k] || null) !== (info[k] || null)) diff.push(['학교', '학년', '메모'][i]); });
+            if (lg0 ? lg0 !== st.login_id : !!first.lg) diff.push(lg0 ? '아이디' : '아이디(비운 것 — 처음 정한 «' + st.login_id + '» 그대로)');   // 처음에 직접 정한 아이디를 비운 경우도 알린다
+            const now = classesOf(st.id).slice().sort().join(','), want = picked.slice().sort().join(',');
+            if (now !== want) diff.push('반');
+            if (diff.length) diffNote = '이번에 고쳐 적은 내용(' + diff.join('·') + ')은 반영되지 않았어요 — 학생 목록에서 그 학생을 열어 고쳐 주세요.';
+          }
+        }
+        const card = { seq: issuedSeq(r), name: r.student.name, id: r.student.login_id, pw: r.password, sid: r.student.id };
+        // (13차) 새로 만든 학생의 카드도 등록 결과의 학생(UUID)을 방금 새로 읽은 명단과 견준다
+        if (!r.existed) card.sent = { phone: info.phone, parent: info.parent_phone, cids: picked, school: info.school, grade: info.grade, cn: editNames };   // «다시 확인» 때도 처음 보낸 내용으로 대조한다
+        showCreds([card], [r.existed ? '이 학생은 방금 한 번 등록돼 있었어요(응답이 끊겼던 것 같아요). 새로 만들지 않았어요.' : '', diffNote, pwNote, r.note || ''].filter(Boolean).join('\n'));
+      } else {
+        // 바꾼 칸만 보내고, 연 때의 값(expect)을 함께 보낸다 — 그 사이 AI·다른 창이 바꾼 칸(예: 쉼 처리)을 덮지 않게
+        const newLogin = $('fLogin').value.trim(), active = $('fActive').checked;
+        if (!newLogin) { lockStu(false); return fErr('아이디는 비울 수 없어요. 원래 아이디 «' + ed.login_id + '» 를 그대로 두거나 새 아이디를 적어 주세요.'); }
+        const had = editClasses, add = picked.filter(x => !had.includes(x)), rm = had.filter(x => !picked.includes(x));
+        const patch = {}, expect = { name: ed.name, login_id: ed.login_id };
+        const fOf = { name: 'fName', phone: 'fPhone', parent_phone: 'fParent', school: 'fSchool', grade: 'fGrade', memo: 'fMemo' };   // 실제로 고친 칸만 보낸다(연 때 칸에 든 값 editForm 과 다를 때만)
+        Object.keys(info).forEach(k => { if ($(fOf[k]).value !== editForm[fOf[k]] && (info[k] || null) !== (ed[k] || null)) { patch[k] = info[k]; expect[k] = ed[k] === undefined ? null : ed[k]; } });
+        if (active !== !!ed.active) { patch.active = active; expect.active = ed.active; }
+        const loginChg = newLogin && newLogin !== ed.login_id;
+        // (16차) 어느 칸을 고쳐도 창을 연 때의 이름·아이디를 화면과 서버에서 모두 대조한다
+        if (Object.keys(patch).length || loginChg || add.length || rm.length) {
+          const stale = await stuStale(ed); if (stale) throw new Error(stale);
+          const move = add.length || rm.length;
+          if (move) {
+            if (!checkStuClasses(ed)) return;
+            expect.edit_rev = ed.edit_rev;
+          }
+          const update = { action: 'update_student', student_id: ed.id, patch, expect, login_id: loginChg ? newLogin : undefined, add_class_ids: add, remove_class_ids: rm, class_names: Object.fromEntries(add.concat(rm).map(x => [x, editNames[x]])) };
+          try { await issueFn(update); }
+          catch (e) {
+            if (!move || e.unsure) throw e;
+            // 화면에서 대조한 뒤 저장 거래가 시작되기 전에 바뀐 경우도 최신 소속을 보여 준다
+            const why = await stuStale(ed);
+            if (why) return fErr((e.message || String(e)) + ' ' + why);
+            if (!checkStuClasses(ed, e.message)) return;
+            throw e;
+          }
+        }
+        await loadCore(); renderStudents(); closeDlg($('dStu'));
+        if (rm.length) noteIndiv(ed);              // 반에서 빠져도 남는 개인 지정 영상을 알린다
+      }
+    };
+    try {
+      if (ed) await saveStu();
+      else {
+        const h = await cuHash(info);
+        // 기록 조회부터 서버 응답·성공 기록 저장까지 같은 입력은 한 탭씩 처리한다
+        if (navigator.locks && navigator.locks.request) await regLock(CU_PFX + h, () => saveStu(h));
+        else if (confirm('이 브라우저에서는 여러 창의 동시 등록을 막을 수 없어요. 다른 관리 창을 모두 닫고 이 창에서만 한 명씩 등록해 주세요. 계속할까요?')) await saveStu(h);
+      }
+    } catch (e) {
+      if (ed && e.unsure) return stuUnsure(e);
+      let m = e.message || String(e);
+      if (!ed) {
+        // 결과를 모르는 등록: 요청 번호·적은 내용을 보관한다(창을 닫았다 다시 열어도 같은 번호로 이어 가게 — 새 번호로 또 등록하면 계정이 두 개 생긴다)
+        if (e.unsure) { createUnsure = { req: createReq, sent: createSent, info: { ...info, login_id: $('fLogin').value.trim() }, picked, names: Object.fromEntries(picked.map(x => [x, editNames[x]])) }; m += ' — 응답을 받지 못해 등록됐는지 몰라요. 창을 닫지 말고 «저장»을 한 번 더 눌러 주세요(같은 요청 번호라 두 번 만들어지지 않아요). 창을 닫았다면 «+ 학생 등록»을 다시 누를 때 먼저 확인해 드려요.' + (e.noDev ? ' (이 기기에 요청 번호를 적어 두지 못했어요 — 비공개 창이거나 저장 공간이 가득 찼을 수 있어요. 결과를 확인할 때까지 이 화면을 새로 고치거나 닫지 마세요.)' : ''); }
+        else if (!(createSent && createSent.un)) createSent = null;   // 결과를 모르는 저장이 있었던 요청 번호(이 기기 기록으로 이어받은 것 포함)는 보낸 기록을 남긴다
+      }
+      if (/반 이름이 그 사이 바뀌었|반이 그 사이 지워졌/.test(m)) { m += ' (이 창을 닫고 다시 열면 새 반 목록이 보여요.)'; loadCore().then(renderStudents); }
+      fErr(m);
+    }
+    finally { lockStu(false); }
+  };
+  $('dStu').addEventListener('close', () => { $('fPw').value = ''; });   // 직접 정한 첫 비밀번호를 칸에 남기지 않는다
+  $('fReset').onclick = async () => {
+    const ed = editing;
+    if (!ed || saving) return;
+    if (resetBlock(ed)) return fErr(resetBlock(ed));
+    // 저장하지 않은 수정이 있으면 먼저 알린다 — «비밀번호 새로»는 창을 닫아서, 고친 칸(예: 바로잡은 보호자 연락처)이 저장되지 않은 채 옛 정보로 카드가 나온다
+    const dirty = stuDirty();
+    if (dirty.length && !confirm('저장하지 않은 수정이 있어요(' + dirty.join('·') + ').\n«비밀번호 새로»를 하면 이 창이 닫히고 고친 내용은 저장되지 않아요(로그인 카드에도 고치기 전 정보가 붙어요).\n\n고친 내용을 버리고 비밀번호만 새로 만들려면 [확인]\n먼저 저장하려면 [취소] — «저장»을 누른 뒤 이 학생을 다시 열어 «비밀번호 새로»를 눌러 주세요.')) return;
+    if (!confirm(ed.name + ' 학생의 비밀번호를 새로 만들까요? 새로 만들기에 성공하면 지금 비밀번호는 더 못 써요.')) return;
+    lockStu(true);
+    try { // (15차) 계정을 건드리기 전에 이 창이 가리키는 학생이 창을 연 때 본 그 이름·아이디인지 먼저 본다(옛 아이디를 보고 누른 초기화가 아이디가 바뀐 학생에게 가지 않게 — 한 번 한 초기화는 되돌릴 수 없다)
+      //  서버에도 창을 연 때의 이름·아이디를 함께 보낸다(expect — update_student 와 같은 꼴 · expect_name·expect_login_id — delete_student 와 같은 꼴). 서버가 계정 작업을 시작하기 전에 지금 값과 대조하고, 다르면 아무것도 하지 않는다
+      const stale = await stuStale(ed); if (stale) throw new Error(stale);
+      const current = students.find(s => s.id === ed.id);
+      if (resetBlock(current)) throw new Error('그 사이 학생 상태가 바뀌었어요. 이 창을 닫고 학생 목록을 확인해 주세요. ' + resetBlock(current));
+      const seq0 = pwSeq(ed, current);   // stuStale에서 학생 행을 다시 읽었다
+      const expectedPw = Number.isInteger(ed.pw_seq) ? editPw : pwKey(ed.id, { ...ed, pw_seq: seq0 });
+      if (pwKey(ed.id) !== expectedPw) {
+        const msg = '이 창을 연 뒤 비밀번호 발급 번호나 상태가 바뀌어 이번 요청은 보내지 않았어요. 기존 비밀번호가 아직 유효할 수 있어요. ' + PW_AGAIN;
+        if (dirty.length) return fErr(msg + ' 고친 내용이 남아 있어요. 저장하거나 창을 닫은 뒤 «수정»을 다시 열어 확인해 주세요.');
+        lockStu(false);
+        openStu(ed.id);
+        return fErr(msg + ' 학생 정보를 새로 읽었어요. 이미 전달한 비밀번호가 있는지 확인하고, 다시 발급할 때만 «비밀번호 새로»를 눌러 주세요.');
+      }
+      const before = who(ed.id), snap0 = editSnap; const r = await issueFn({ action: 'reset_password', student_id: ed.id, expect_pw_seq: seq0, expect: { name: ed.name, login_id: ed.login_id }, expect_name: ed.name, expect_login_id: ed.login_id }); await loadCore(); renderStudents(); 
+      // 일괄 발급(sIssue)과 같은 대조: 만든 뒤 새로 읽은 명단으로 구분 정보를 붙이고, 새로 읽지 못했거나 학생이 없거나 창을 연 때·만들기 전과 정보가 다르면 전달을 보류한다(다른 창에서 바로잡은 연락처 대신 옛 연락처를 붙이지 않게)
+      if (coreErr) { await loadCore(); renderStudents(); }   // 못 읽었으면 한 번 더 읽어 본다
+      closeDlg($('dStu'));
+      // 명단을 못 읽으면 원문을 가리고, «다시 확인» 때 창을 연 때의 지문과 대조한다
+      const x = { name: r.name, id: r.login_id, pw: r.password, sid: ed.id, seq: issuedSeq(r, seq0) }, st = coreErr ? null : students.find(s => s.id === ed.id), now = st ? who(ed.id) : '', tag0 = before ? '만들기 전에 읽은 정보: ' + before : '';
+      if (coreErr) { x.snap0 = snap0; x.tag0 = before; }
+      else if (!st) { x.tag = tag0; x.nopw = true; x.hold = '이 학생이 지금 학생 목록에 없어요(그 사이 지워졌을 수 있어요)'; }
+      else { x.tag = now; if (st.login_id !== r.login_id) x.nopw = true; if (snapOf(ed.id) !== snap0 || now !== before || st.name !== r.name || st.login_id !== r.login_id || ed.name !== r.name || ed.login_id !== r.login_id) x.hold = '창을 연 뒤 이 학생의 정보가 바뀌었어요(만들기 전: ' + ed.name + ' · 아이디 ' + ed.login_id + (before ? ' · ' + before : '') + ' → 지금: ' + st.name + ' · 아이디 ' + st.login_id + (now ? ' · ' + now : '') + ')'; }
+      showCreds([x]);
+    }
+    catch (e) { fErr(e.message + (e.unsure ? ISSUE_UNSURE.replace('«비밀번호 새로»로 한 번 더', '«비밀번호 새로»를 한 번 더 눌러') : '')); }
+    finally { lockStu(false); }
+  };
+  // 로그인 아이디 맞추기: 학생 표의 아이디로 로그인 계정을 맞춘다(아이디를 바꾸다 연결이 끊겨 확인하지 못한 학생)
+  $('fFix').onclick = async () => {
+    const ed = editing; if (!ed || saving) return;
+    // 저장하지 않은 수정이 있으면 먼저 알린다 — 맞춘 뒤 이 창이 닫혀서, 고친 칸(예: 보호자 연락처·메모)이 저장되지 않은 채 사라진다
+    const dirty = stuDirty();
+    if (dirty.length && !confirm('저장하지 않은 수정이 있어요(' + dirty.join('·') + ').\n«로그인 아이디 맞추기»를 하면 이 창이 닫히고 고친 내용은 저장되지 않아요.\n\n고친 내용을 버리고 아이디만 맞추려면 [확인]\n먼저 저장하려면 [취소] — «저장»을 누른 뒤 이 학생을 다시 열어 «로그인 아이디 맞추기»를 눌러 주세요.')) return;
+    lockStu(true);
+    try { const r = await issueFn({ action: 'fix_login', student_id: ed.id }); await loadCore(); renderStudents(); closeDlg($('dStu')); alert('맞췄어요. 이 학생의 로그인 아이디는 «' + r.login_id + '» 예요.'); }
+    catch (e) { if (e.unsure) return stuUnsure(e); fErr(e.message); }
+    finally { lockStu(false); }
+  };
+  $('fDel').onclick = async () => {
+    const ed = editing;
+    if (!ed || saving) return;
+    const typed = prompt('완전히 지우면 이 학생의 질문·시청 기록도 함께 지워지고 되돌릴 수 없어요.\n잠깐 쉬는 학생이면 «다니는 중»만 끄세요.\n\n«' + ed.name + '» 학생을 지우려면 아이디 «' + ed.login_id + '» 를 그대로 적어 주세요.');
+    if (typed === null) return;
+    if (typed.trim() !== ed.login_id) return fErr('아이디가 달라서 지우지 않았어요.');
+    lockStu(true);
+    try { const stale = await stuStale(ed); if (stale) throw new Error(stale); await issueFn({ action: 'delete_student', student_id: ed.id, expect_login_id: ed.login_id, expect_name: ed.name }); await loadCore(); renderStudents(); closeDlg($('dStu')); }
+    catch (e) { if (e.unsure) return stuUnsure(e); fErr(e.message); await loadCore(); renderStudents(); }
+    finally { lockStu(false); }
+  };
+
+  // 여러 명 — 등록하는 동안 창을 닫거나 다시 누를 수 없다(같은 명단이 두 번 등록돼 계정이 겹치지 않게). 못 한 줄만 입력 칸에 남긴다
+  let bulkBusy = false;
+  // (12차 #43) bulkOwn = 이 화면이 실패한 줄에 직접 표시(«#요청»·«#새로»·«#줄»)를 붙여 남긴 줄 — 명단 값과 따로 관리한다.
+  //  여기 없는 줄(직접 적었거나 고친 줄)의 이름·반 칸 끝 글을 표시로 읽을 때는 원래 글과 해석을 보여 주고 확인받는다(반 «고1 #새로»가 지워진 뒤 «고1»에 등록하지 않게)
+  const bulkOwn = new Set();
+  // 줄마다 등록 요청 번호(응답이 끊겨 같은 줄을 다시 등록해도 두 계정이 생기지 않게). 새로 고쳐도 남도록 이 기기에 적어 둔다.
+  //  · 열쇠 = SHA-256(정리한 줄 + «같은 글 중 몇 번째 줄») — 학생 이름·연락처 원문은 기기에 남기지 않는다
+  //  · 등록에 성공한 줄도 7일 동안 번호를 남긴다 — 새로 고친 뒤 같은 명단을 다시 붙여도 «이미 등록됨»으로 나온다(중복 등록 없음). 연락처 없는 줄은 새 동명이인일 수 있어 같은 학생인지 확인받는다
+  //  · 못 한 줄은 줄 끝에 «#요청:번호»를 붙여 남긴다 — 그 줄만 다시 보내도 처음 번호 그대로(줄 순서가 바뀌어도)
+  //  · 요청 번호는 줄마다 따로 저장한다(관리 화면을 두 탭에서 열고 각각 등록해도 서로의 기록을 덮어 지우지 않게)
+  const BULK_PFX = 'kit_bulk_req3_' + ctx.session.user.id + ':', BULK_DAYS = 7;
+  try {
+    Object.keys(localStorage).filter(k => k.startsWith('kit_bulk_req_')).forEach(k => localStorage.removeItem(k));   // 옛 형식(줄 원문이 열쇠) 지우기
+    const OLD2 = 'kit_bulk_req2_' + ctx.session.user.id, o2 = JSON.parse(localStorage.getItem(OLD2) || 'null');   // 한 덩어리로 적던 형식 → 줄마다
+    if (o2) { Object.keys(o2).forEach(k => { if (o2[k] && !localStorage.getItem(BULK_PFX + k)) localStorage.setItem(BULK_PFX + k, JSON.stringify(o2[k])); }); localStorage.removeItem(OLD2); }
+  } catch (e) {}
+  const bulkLoad = () => {
+    const m = {}, old = Date.now() - BULK_DAYS * 864e5;
+    try {
+      Object.keys(localStorage).filter(k => k.startsWith(BULK_PFX)).forEach(k => {
+        let v = null; try { v = JSON.parse(localStorage.getItem(k)); } catch (e) {}
+        if (!v || !(v.at > old)) localStorage.removeItem(k); else m[k.slice(BULK_PFX.length)] = v;
+      });
+      // 요청 번호별 반 기록도 7일 뒤 지우되, 줄 번호 기록 1,000개에는 세지 않는다
+      const ks = Object.keys(m).filter(k => !k.startsWith('class:')).sort((x, y) => m[x].at - m[y].at);
+      ks.slice(0, Math.max(0, ks.length - 1000)).forEach(k => { localStorage.removeItem(BULK_PFX + k); delete m[k]; });
+    } catch (e) {}
+    return m;
+  };
+  // 한 줄의 번호를 저장하고 다시 읽어 확인한다. 못 하면 false(저장 공간이 가득 참·비공개 모드 등) — 그때는 등록을 멈춘다(새로 고친 뒤 같은 명단으로 중복 등록되지 않게)
+  // 여러 탭이 같은 기록을 동시에 고치지 않게 하는 브라우저 잠금(지원하지 않는 브라우저는 «여러 명 등록»을 시작할 때 막는다 — 줄 수와 관계없이)
+  // 다른 탭의 잠금을 기다리며 앞 학생의 로그인 카드를 붙들어 두지 않는다
+  async function regLock(key, job){
+    return navigator.locks.request(key, { ifAvailable: true }, held => {
+      if (!held) {
+        const e = new Error('다른 창에서 학생 등록을 처리하고 있어요. 그 창의 등록 결과를 확인한 뒤 다시 눌러 주세요.');
+        e.locked = true; throw e;
+      }
+      return job();
+    });
+  }
+  const bulkLock = fn => regLock('kit-bulk-' + ctx.session.user.id, fn);
+  const bulkPut = (lk, v) => { try { const s = JSON.stringify(v); localStorage.setItem(BULK_PFX + lk, s); return localStorage.getItem(BULK_PFX + lk) === s; } catch (e) { return false; } };
+  // 한 줄의 기록을 읽는다(없거나 7일이 지났으면 null)
+  const bulkGet = lk => { let c = null; try { c = JSON.parse(localStorage.getItem(BULK_PFX + lk)); } catch (e) {} return c && c.r && c.at > Date.now() - BULK_DAYS * 864e5 ? c : null; };
+  // 줄의 기준 글: 이름·반·학생 연락처·보호자 연락처 네 칸으로 고정하고 연락처는 숫자만 남긴다 — 빈 칸 수·전화번호 표기가 달라도 같은 학생이면 같은 번호
+  const bulkKey = (cells, tel = telKey) => JSON.stringify([cells[0] || '', cells[1] || '', tel(cells[2]), tel(cells[3])]);
+  const telText = v => String(v || '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0));   // 표시·입력 검사에서는 구분 기호를 남긴다
+  const digits = v => telText(v).replace(/\D/g, '');   // 전각 숫자도(서버 digits 와 같게)
+  // (13차) 서버의 중복 비교와 같은 규칙: 숫자만 남기고, «82» 다음이 1~9이고 11자리 이상이면 앞 «82»를 «0»으로(+82 10-1234-5678 = 01012345678) — 한 명 등록(cuHash)·여러 명 등록이 함께 쓴다
+  // 연락처 비교 기준 = 서버(kit_phone_norm·phoneNorm)와 같은 규칙: 0082 → 82, 82 로 시작하고 10자리 이상이면 국가번호를 떼고 앞에 0(이미 0이면 그대로) — 바꿀 때는 세 곳을 함께
+  const telKey = v => { let d = digits(v); if (/^0082/.test(d)) d = d.slice(2); return /^82/.test(d) && d.length >= 10 ? (d[2] === '0' ? d.slice(2) : '0' + d.slice(2)) : d; };
+  // 이전 판의 요청 번호를 찾을 때만 쓰는 기준
+  const telPrev = v => { let d = digits(v); if (/^0082/.test(d)) d = d.slice(2); return /^82/.test(d) && d.length >= 10 ? (d[2] === '0' ? d.slice(2) : '0' + d.slice(2)) : d; };
+  // 옛 기준 — 7일 안에 남은 옛 기록을 이어받는 데만 쓴다
+  const telOld = v => { const d = digits(v).replace(/^0082/, '82'); return /^82\d{8,}$/.test(d) ? '0' + d.slice(2).replace(/^0+/, '') : d; };
+  // «#요청»·«#새로» 줄의 요청 번호를 보내기 «전»에 이 내용(t)의 묶음 자리에 연결한다 — 응답이 끊기거나 나중에 명단을 다시 붙여도 같은 번호를 쓰게.
+  //  · 이미 이 번호가 있는 자리 → 빈 자리 순서. 서버에서 아직 안 보이는 번호도 등록 중일 수 있어 남긴다. 다른 학생의 번호는 덮어쓰지 않고 묶음 크기(grp)를 키운다
+  //  · base = 이번에 표시 없이 함께 붙인 같은 내용의 줄 수(그 줄들이 쓸 앞자리는 비켜 둔다)
+  //  돌려줌: true(연결함) · false(저장하지 못함)
+  const bulkLink = (t, req, base, remember) => bulkLock(async () => {
+    const slot = []; let top = base;
+    for (let j = 1; j <= 200 && j <= top + 4; j++) {
+      const k = await sha256(j + '|' + t), c = bulkGet(k);
+      slot.push({ j, k, c }); if (c) top = Math.max(top, j, Math.min(+c.grp || 1, 200));
+    }
+    let to = slot.find(x => x.c && x.c.r === req);
+    if (!to) to = slot.find(x => x.j > base && !x.c);
+    if (!to || !remember()) return false;
+    const g = Math.max(top, to.j);
+    if (!bulkPut(to.k, { r: req, at: Date.now(), grp: g })) return false;
+    slot.forEach(x => { if (x !== to && x.c && !(+x.c.grp >= g)) bulkPut(x.k, { ...x.c, grp: g }); });
+    return true;
+  });
+  //  #요청:번호@원래줄 — 원래 명단의 줄 번호도 함께 남긴다(다시 등록해도 로그인 카드에 처음 명단의 줄 번호가 찍히게)
+  //  #새로 — 같은 내용의 줄이 여러 개라 어느 학생인지 모를 때, 새 학생으로 등록하라는 표시
+  //  #줄:N — 요청 번호를 만들기 전에 걸린 줄(이름·칸·반 이름 오류)의 원래 줄 번호
+  //  표시 앞뒤는 빈칸만 떼고 탭은 남긴다(엑셀 줄의 빈 칸 너머에 있는 반 이름 끝 글자를 표시로 잘못 읽지 않게)
+  const REQ_TAG = /[ \u00a0\u3000]*#요청:([A-Za-z0-9_-]{8,80})(?:@(\d{1,5}))?[ \u00a0\u3000]*$/, NEW_TAG = /[ \u00a0\u3000]*#새로[ \u00a0\u3000]*$/, LINE_TAG = /[ \u00a0\u3000]*#줄:(\d{1,5})[ \u00a0\u3000]*$/;
+  // 한 명 등록과 같은 잠금 안에서 최신 명단·최근 기록을 확인하고 등록 결과까지 남긴다
+  async function bulkCreate(n, body){
+    const h = await cuHash(body), req = body.req;
+    return regLock(CU_PFX + h, async () => {
+      const hits = (await cuHits(body, h)).filter(v => v.r !== req);
+      const list = await adminRead(fetchAll((a, b) => sb.from('students').select('id,name,login_id,phone,parent_phone,create_req,active').order('id').range(a, b)), 15000);
+      const registered = list.some(s => s.create_req === req);
+      const prev = cuAll().find(v => v.r === req);
+      if (!registered) {
+        const known = new Set(); let pending = false;
+        for (const v of hits) {
+          const st = list.find(s => v.sid ? s.id === v.sid : s.create_req === v.r);
+          if (st) { known.add(st.id); cuDone(v.r, st.id); }
+          else if (!v.sid) pending = true;
+        }
+        const same = list.filter(s => known.has(s.id) || cuSame(s, body));
+        if (same.length || pending) {
+          const detail = same.map(s => '«' + s.name + '» · 아이디 «' + s.login_id + '»' + (s.active ? '' : ' · 휴원 중')).join('\n');
+          if (!confirm(n + '번째 줄 «' + body.name + '»과 같은 이름·연락처로 등록한 기록이 있어요.\n\n' + detail + (pending ? '\n아직 결과를 모르는 등록도 있어요.' : '') + '\n\n다른 학생을 따로 등록할 때만 [확인]을 눌러 주세요. 같은 학생이거나 잘 모르겠으면 [취소]를 눌러 주세요.')) throw new Error('등록하지 않았어요. 학생 목록에서 확인하고 같은 학생이면 이 줄을 지워 주세요.');
+        }
+        if (!prev || !prev.sid) cuPut({ ...prev, r: req, at: Date.now(), h, hs: [...new Set((prev ? cuHs(prev) : []).concat(h))].slice(-20) });
+      }
+      try {
+        const r = await issueFn(body);
+        cuDone(req, r.student.id);
+        return r;
+      } catch (e) {
+        if (!registered && !prev && !e.unsure) cuDel(req);
+        throw e;
+      }
+    });
+  }
+  $('dBulk').addEventListener('cancel', e => { if (bulkBusy) e.preventDefault(); });
+  $('sBulk').onclick = () => { if (bulkBusy) return openDlg($('dBulk')); $('bMsg').textContent = ''; $('bGo').disabled = false; openDlg($('dBulk')); };
+  $('bCancel').onclick = () => { if (!bulkBusy) closeDlg($('dBulk')); };
+  $('bGo').onclick = async () => {
+    if (bulkBusy) return;
+    // 줄을 먼저 칸으로 나눈 뒤 칸마다 공백을 지운다(엑셀에서 이름 칸이 비어 있어도 칸이 밀리지 않게)
+    // 엑셀에서 복사한 줄(탭이 있음)은 탭으로만 나눈다(반 이름 속 쉼표로 칸이 밀리지 않게). 직접 친 줄은 쉼표로
+    // 줄 앞의 탭(엑셀의 빈 이름 칸)은 지우지 않는다 — 실패한 줄을 다시 등록할 때 칸이 밀려 반 이름이 이름이 되지 않게
+    const raw = $('bText').value.split(/\r?\n/).map((l, i) => {
+      const split = s => (s.includes('\t') ? s.split('\t') : s.split(',')).map(x => x.trim());
+      // 줄 끝의 관리 표시는 순서와 관계없이 모두 떼어 낸다. was = 떼기 전마다의 반 칸(실제 반 이름을 표시로 잘못 읽었는지 아래에서 확인)
+      const rq = new Set(), no = new Set(), was = [];
+      let body = l, fresh = false, m;
+      for (;;) {
+        if ((m = body.match(REQ_TAG))) { rq.add(m[1]); if (m[2]) no.add(+m[2]); }
+        else if ((m = body.match(LINE_TAG))) no.add(+m[1]);
+        else if ((m = body.match(NEW_TAG))) fresh = true;
+        else break;
+        was.push(split(body)[1] || ''); body = body.slice(0, m.index);
+      }
+      body = body.replace(/[ \u3000]+$/, '');
+      const tags = l.slice(body.length).trim(), cells = split(body); cells[0] = studentName(cells[0]); while (cells.length > 4 && !cells[cells.length - 1]) cells.pop();   // 네 칸 뒤의 빈 칸은 버린다
+      const bad = rq.size > 1 || no.size > 1 || (rq.size && fresh) ? '줄 끝의 표시가 서로 맞지 않아요(«#요청:…»과 «#새로»를 함께 붙였거나, 서로 다른 «#요청:…»·«#줄:…»이 두 개 있어요). 맞는 표시 하나만 남기고 다시 등록해 주세요' : '';
+      return { n: no.size ? [...no][0] : i + 1, src: l, tagged: no.size > 0, line: body, tagReq: rq.size ? [...rq][0] : null, fresh, cells, was, bad, ask: was.length && cells.length <= 2 && !bulkOwn.has(l) ? '«' + split(l).pop() + '» → ' + (cells.length === 2 ? '반' : '이름') + ' «' + (cells[cells.length - 1] || '비움') + '» + 표시 «' + tags + '»' : '' };
+    }).filter(x => x.cells.some(Boolean));
+    if (!raw.length) return;
+    // 탭 사이 잠금(Web Locks)이 없는 브라우저는 두 탭이 같은 줄에 서로 다른 등록 번호를 만들 수 있어 여러 명 등록을 하지 않는다(한 줄만 붙여도 — 실패한 줄 하나를 다시 등록할 때도 같은 길이다)
+    if (!(navigator.locks && navigator.locks.request)) { $('bMsg').textContent = '이 브라우저는 여러 명 등록을 안전하게 할 수 없어요(오래된 브라우저). 최신 크롬·엣지·사파리(15.4 이상)에서 해 주시거나, «+ 학생 등록»으로 한 명씩 등록해 주세요.'; $('bMsg').className = 'msg err'; return; }
+    // (12차 #43) 이름·반 칸 끝의 글을 표시로 읽은 줄(이 화면이 직접 붙인 표시가 아닌 것)은 원래 글과 해석을 보여 주고 확인받는다
+    const asks = raw.filter(x => x.ask && !x.bad);
+    // (13차 #40) 해석이 달라진 줄은 하나도 빼지 않고 확인받는다 — 이름 칸의 것은 10줄씩 나눠 모두 보여 주고, 반 칸 끝의 글을 표시로 읽은 줄(실제 반 이름 «고1 #새로»와 가리기 어렵다)은 줄마다 대상 반을 따로 확인받는다
+    const askC = asks.filter(x => x.cells.length === 2), askN = asks.filter(x => x.cells.length !== 2);
+    for (let p = 0; p < askN.length; p += 10) if (!confirm('줄 끝의 글을 «등록 표시»로 읽은 줄이 있어요(' + (p / 10 + 1) + '/' + Math.ceil(askN.length / 10) + '쪽 · 모두 ' + askN.length + '줄). 이름의 일부가 아닌지 확인해 주세요.\n\n' + askN.slice(p, p + 10).map(x => x.n + '번째 줄: ' + x.ask).join('\n') + '\n\n이대로 등록하려면 [확인] — 적힌 글이 이름의 일부라면 [취소]를 누르고 명단을 고쳐 주세요.')) return;
+    for (let k = 0; k < askC.length; k++) {
+      const x = askC[k];
+      if (!confirm('(' + (k + 1) + '/' + askC.length + ') ' + x.n + '번째 줄 «' + (x.cells[0] || '이름 없음') + '»: 반 칸 끝의 글을 «등록 표시»로 읽었어요.\n\n' + x.ask + '\n\n이 학생을 ' + (x.cells[1] ? '«' + x.cells[1] + '» 반에' : '반 없이') + ' 등록하려면 [확인] — 적힌 글 전체가 반 이름이라면(그 반이 지워졌거나 이름이 바뀌었을 수 있어요) [취소]를 누르고 «반» 탭에서 확인한 뒤 명단을 고쳐 주세요.')) return;
+    }
+    bulkBusy = true; $('bGo').disabled = true; $('bCancel').disabled = true; $('bText').readOnly = true;   // 등록하는 동안 명단 칸도 고정
+    // 최신 반·학생 목록으로 판정한다(AI 가 반 이름을 바꿨을 수 있음). 못 읽으면 시작하지 않는다
+    $('bMsg').textContent = '목록을 새로 읽는 중…'; $('bMsg').className = 'msg';
+    await loadCore();
+    if (coreErr) { bulkBusy = false; $('bGo').disabled = false; $('bCancel').disabled = false; $('bText').readOnly = false; $('bMsg').textContent = '학생·반 목록을 새로 불러오지 못해 시작하지 않았어요(' + coreErr + '). 인터넷 연결을 확인하고 다시 눌러 주세요.'; $('bMsg').className = 'msg err'; return; }
+    // 서버에 등록된 요청 번호(이 기기 기록이 아니라 실제 등록 결과로 «이미 등록된 줄»을 센다)
+    const doneReqs = new Set(students.map(s => s.create_req).filter(Boolean));
+    const out = [], errs = [], failed = [], reqs = bulkLoad(), seen = {}, cnt = {}, existedChk = [], again = [];   // again = 이미 등록된 학생과 똑같은 «연락처 없는 줄»(보내지 않고 모아 두었다가 끝에 확인받는다)
+    const usedBy = new Map(), seenOld = {}, live = new Set(raw.map(x => x.tagReq).filter(Boolean));   // live = 이번에 함께 등록하는 줄의 요청 번호
+    // 표시를 떼기 전 글이 실제 반 이름과 같으면(예: 반 «고1 #새로») 반 이름인지 표시인지 알 수 없다 → 그 줄은 등록하지 않는다
+    const sq = s => String(s || '').replace(/\s+/g, '');
+    raw.forEach(x => {
+      if (x.bad) return;
+      const hit = x.was.map(w => sq(w) !== sq(x.cells[1]) && classes.find(c => sq(c.name) === sq(w))).find(Boolean);
+      if (hit) x.bad = '«' + hit.name + '» 반이 실제로 있어서, 줄 끝의 글이 반 이름인지 등록 표시인지 알 수 없어요. «반» 탭에서 그 반 이름 끝의 «#…»을 뺀 뒤 다시 등록해 주세요';
+      else if (x.cells.some((v, k) => /#(?:요청:|줄:\d|새로(?!\S))/.test(v) && !(k === 1 && classes.some(c => c.name === v)))) x.bad = '«#요청:…»·«#새로»·«#줄:…» 표시가 칸 안에 섞여 있어요. 표시는 줄 맨 끝에만 두고 다시 등록해 주세요';
+    });
+    // (13차) 요청 번호를 직접 가진 줄(«#요청»)도 같은 내용의 줄 수에 넣는다(그 줄이 차지한 자리를 표시 없는 동명이인 줄이 함께 쓰지 않게)
+    raw.forEach(x => { if (!x.bad && !x.fresh) { const t = bulkKey(x.cells); cnt[t] = (cnt[t] || 0) + 1; } });
+    // 처음 읽은 반 목록으로 모든 줄의 요청 번호와 반을 먼저 보관한다. 그 뒤에만 등록을 시작한다
+    const firstClasses = classes, ready = [];
+    let stopped = false, i = 0, j = 0, p = 0;
+    const unsure = [];
+    try {
+      for (; i < raw.length; i++) {
+        const classes = firstClasses;
+        const { n, src, tagged, bad, line, cells, tagReq, fresh } = raw[i], [name, cls] = cells, phone = telText(cells[2]), parent = telText(cells[3]);
+        const keep = r => bulkOwn.add(failed[failed.push(line + (r ? '  #요청:' + r + '@' + n : (fresh ? '  #새로' : '') + '  #줄:' + n)) - 1]);   // 이 화면이 표시를 붙여 남긴 줄(bulkOwn)
+        if (bad) { errs.push(n + '번째 줄: ' + bad); failed.push(src + (tagged ? '' : '  #줄:' + n)); continue; }   // 표시를 잘못 읽었을 수 있어 적은 글 그대로 남긴다
+        if (stopped) { keep(tagReq); continue; }
+        $('bMsg').textContent = (i + 1) + ' / ' + raw.length + ' 등록 번호와 반을 확인하고 있어요… (창을 닫지 마세요)'; $('bMsg').className = 'msg';
+        if (!name) { errs.push(n + '번째 줄: 이름 칸이 비었어요'); keep(tagReq); continue; }
+        if (cells.length > 4 || [phone, parent].some(v => v && !/^[\d\s()+-]{8,20}$/.test(v))) { errs.push(n + '번째 줄 ' + name + ': 칸이 맞지 않아요(이름, 반, 학생 연락처, 보호자 연락처 순서인지 확인)'); keep(tagReq); continue; }
+        let cid = [];
+        if (cls) {
+          const c = classes.find(x => x.name === cls);           // 반 이름은 정확히 같은 것만
+          if (!c) { const near = classes.filter(x => x.name.includes(cls) || cls.includes(x.name)); errs.push(n + '번째 줄 ' + name + ': «' + cls + '» 와 똑같은 이름의 반이 없음' + (near.length ? '(혹시 ' + near.map(x => '«' + x.name + '»').join(', ') + '?)' : '')); keep(tagReq); continue; }
+          cid = [c.id];
+        }
+        let req = tagReq, lk = null, got = true; const lkOlds = [];
+        try {   // 중복 확인·요청 번호 조회·잠금부터 학생별로 처리한다
+        // (13차) 보내기 전에 서로 다른 두 줄에 같은 요청 번호가 배정됐는지 본다 — 그러면 뒤 줄은 보내지 않는다(두 학생이 한 명으로 등록되지 않게)
+        const dup = r => usedBy.has(r) && (errs.push(n + '번째 줄 ' + name + ': ' + usedBy.get(r) + '번째 줄과 같은 요청 번호가 배정돼 보내지 않았어요(두 학생이 한 명으로 등록되지 않게). 같은 학생이면 한 줄만 남기고, 다른 학생이면 이 줄 끝의 «#요청:…»을 지우고 «#새로»를 붙여 다시 등록해 주세요'), keep(tagReq), true);
+        if (tagReq && dup(tagReq)) continue;
+        // 줄 내용을 고쳐도 요청 번호별로 처음 확인한 반을 기억한다. 번호를 저장하는 잠금 안에서 보내기 전에 대조한다
+        const rememberClass = (r, first) => {
+          if (!cid.length) return true;
+          const k = 'class:' + r, record = bulkGet(k), picks = record && Array.isArray(record.picks) ? record.picks : [];
+          const old = picks.find(x => x.name === cls);
+          if (old && old.id !== cid[0]) {
+            const now = classes.find(c => c.id === old.id);
+            throw new Error('«' + cls + '»은 처음 고른 반과 이름만 같은 다른 반이에요. ' + (now ? '처음 고른 반의 지금 이름은 «' + now.name + '»이에요. ' : '처음 고른 반은 목록에 없어요. ') + '이 줄은 보내지 않았어요. «#요청:…»은 그대로 두고 반 이름을 고쳐 주세요. 지금 같은 이름을 쓰는 반에 넣으려면 반 칸을 비워 등록한 뒤 «수정»에서 다시 골라 주세요.');
+          }
+          if (!old) {
+            if (!first && !confirm(n + '번째 줄 «' + name + '»의 앞 등록 기록에서 «' + cls + '» 반을 확인할 수 없어요. 같은 이름을 다른 반이 쓰고 있을 수 있어요.\n\n지금 «' + cls + '» 반에 넣는 것이 맞는지 확인하셨나요? 맞으면 [확인], 반을 다시 고르려면 [취소]를 눌러 주세요.')) throw new Error('이 줄은 보내지 않았어요. «#요청:…»은 그대로 두고 «반» 탭에서 반을 확인한 뒤 반 이름을 다시 적어 주세요.');
+            picks.push({ id: cid[0], name: cls });
+          }
+          return bulkPut(k, { r, at: Date.now(), picks });
+        };
+        const t = bulkKey(cells);                               // 묶음 판정과 요청 번호 만들기에 함께 쓰는 기준 글(네 칸 고정·연락처는 숫자만)
+        if (tagReq || fresh) {
+          // 고쳐서 다시 보내는 줄(«#요청»)·새 학생 줄(«#새로»): 보내기 전에 지금 내용으로도 번호를 남긴다(응답이 끊겨도, 명단을 다시 붙여도 또 등록되지 않게)
+          if (fresh) req = randomName();
+          got = await bulkLink(t, req, fresh ? cnt[t] || 0 : 0, () => rememberClass(req, fresh));
+        } else {
+          seen[t] = (seen[t] || 0) + 1;
+          lk = await sha256(seen[t] + '|' + t);
+          // (13차) 이번에 함께 등록하는 다른 줄(«#요청» 줄 포함)의 번호가 이미 든 자리는 건너뛴다 — 같은 내용의 다른 학생(동명이인)이 그 번호를 함께 쓰지 않게
+          for (let c; (c = bulkGet(lk)) && live.has(c.r) && seen[t] < 200;) { seen[t]++; lk = await sha256(seen[t] + '|' + t); }
+          // 옛 형식의 기준 글(칸을 그대로 이은 것·국가번호를 바꾸지 않은 것) — 7일 안에 남은 옛 기록을 이어받는 데만 쓴다
+          const oldCells = [name.normalize('NFD'), ...cells.slice(1)];
+          for (const o of new Set([cells, oldCells].flatMap(c => [c.join('|'), bulkKey(c), bulkKey(c, digits), bulkKey(c, telPrev), bulkKey(c, telOld)]))) { if (o === t) continue; seenOld[o] = (seenOld[o] || 0) + 1; lkOlds.push(await sha256(seenOld[o] + '|' + o)); }
+          // 처음 명단에는 같은 줄이 grp 개였는데 지금은 더 적게 붙였고, 그중 일부만 등록됐다면 이 줄이 어느 학생인지 알 수 없다
+          // → 이 판정은 아래 잠금 안에서, 이 기기의 최신 기록과 서버의 «지금» 등록 상태로 한다
+          // 번호 읽기·새로 만들기·저장을 한 잠금 안에서(두 탭이 같은 줄에 서로 다른 번호를 만들지 않게) — 잠금 안에서 이 기기의 최신 기록을 다시 읽는다
+          got = await bulkLock(async () => {
+            let cur = null; try { cur = JSON.parse(localStorage.getItem(BULK_PFX + lk)); } catch (e) {}
+            if (!(cur && cur.r && cur.at > Date.now() - BULK_DAYS * 864e5)) cur = null;
+            // 옛 형식 열쇠로 남은 기록(7일 안)이 있으면 그 번호를 이어받는다
+            for (const o of lkOlds) { if (cur) break; cur = bulkGet(o); if (cur && !bulkPut(lk, cur)) return false; }
+            if (cur) reqs[lk] = cur; else delete reqs[lk];
+            // 잠금 안에서 그 묶음의 최신 기록을 읽고, 그 요청 번호들이 «지금» 서버에 등록돼 있는지 물어 판정한다
+            //  (처음 읽은 명단·기록은 긴 명단을 등록하는 사이 다른 탭이 바꿨을 수 있다)
+            if (cur && +cur.grp > cnt[t]) {
+              const g = Math.min(+cur.grp, 200), rs = [];
+              for (let j = 1; j <= g; j++) { const c = bulkGet(await sha256(j + '|' + t)); if (c) rs.push(c.r); }
+              let q; try { q = await adminRead(sb.from('students').select('create_req').in('create_req', rs), 15000); } catch (e) { q = { error: e }; }
+              if (q.error) return 'net';
+              if (q.data.length > 0 && q.data.length < g) return { dn: q.data.length, grp: g };
+            }
+            // 연락처 없는 줄이 이미 등록된 번호와 맞으면, 다시 붙인 같은 학생인지 새 동명이인인지 알 수 없다 → 보내지 않고 선생님께 확인받는다
+            if (cur && !telKey(phone) && !telKey(parent)) {
+              const q = await adminRead(sb.from('students').select('id,name,login_id').eq('create_req', cur.r).limit(1), 15000).then(x => x, e => ({ error: e }));
+              if (q.error) return 'net';
+              if (q.data.length) return { again: q.data[0], at: cur.at };
+              // 다른 창이 번호만 남기고 아직 등록 중일 수 있다 — 같은 학생이라는 확인 없이는 번호를 이어 쓰지 않는다
+              if (!confirm(n + '번째 줄 «' + name + '»(' + (cls || '반 없음') + ')과 이름·반이 같고 연락처가 없는 등록 요청이 있어요(' + fmt(cur.at) + '). 아직 결과를 확인하지 못했어요.\n\n같은 학생을 다시 등록하려면 [확인]을 눌러 주세요. 앞 요청 번호로 이어 보내요.\n다른 학생이거나 잘 모르겠으면 [취소]를 눌러 주세요. 이 줄은 보내지 않고 남겨 두어요.')) return { pending: true };
+            }
+            // 묶음 크기 = 이번에 붙인 줄 수 + 그 뒤 자리에 이미 연결된 학생(«#새로» 등)
+            let g0 = cnt[t]; while (g0 < 200 && bulkGet(await sha256((g0 + 1) + '|' + t))) g0++;
+            if (!reqs[lk]) {
+              reqs[lk] = { r: randomName(), at: Date.now(), grp: g0 };
+              if (!bulkPut(lk, reqs[lk])) return false;
+            } else if (!(reqs[lk].grp >= g0)) {
+              // 같은 내용의 줄이 처음보다 늘었다 — 묶음 크기를 키워 둔다(나중에 일부만 다시 붙였을 때 어느 학생인지 모르는 경우를 알아채게)
+              reqs[lk].grp = g0; bulkPut(lk, reqs[lk]);
+            }
+            req = reqs[lk].r;
+            return rememberClass(req, !cur);
+          });
+        }
+        if (!got) { stopped = true; errs.push('이 기기(브라우저)에 등록 번호나 반 정보를 저장하지 못해 ' + n + '번째 줄에서 준비를 멈췄어요. 이번 명단은 보내지 않았어요(저장 공간이 가득 찼거나 비공개 창일 수 있어요). 남은 줄과 «#요청:…»을 보관하고 일반 창에서 반을 확인한 뒤 다시 등록해 주세요'); keep(req); continue; }
+        if (got.pending) { errs.push(n + '번째 줄 ' + name + '은 앞 등록의 결과를 몰라 보내지 않았어요. 다른 학생이면 줄 끝에 «#새로»를 붙여 다시 등록해 주세요. 같은 학생이면 앞 등록 결과를 먼저 확인해 주세요.'); keep(null); continue; }
+        if (got.again) { again.push({ n, name, cls, cid: cid[0] || null, st: got.again, at: got.at, keep }); continue; }
+        if (got !== true) {
+          errs.push(n + '번째 줄 ' + name + ': ' + (got === 'net' ? '같은 내용으로 등록한 기록이 있어 서버에서 등록 여부를 확인하려 했지만 하지 못했어요 — 인터넷 연결을 확인하고 다시 등록해 주세요' : '처음 명단에 같은 내용의 줄이 ' + got.grp + '개 있었고 그중 ' + got.dn + '명만 등록돼, 이 줄이 어느 학생인지 알 수 없어요. 등록 때 남겨 둔 «#요청:…» 붙은 줄을 쓰거나, 아직 등록 안 된 학생이 맞으면 줄 끝에 «#새로»를 붙여 다시 등록하세요'));
+          keep(tagReq); continue;
+        }
+        if (!tagReq && dup(req)) continue;
+        usedBy.set(req, n);
+        live.add(req);
+        ready.push({ n, name, cls, phone, parent, cid, req, lk, keep });
+        } catch (e) {
+          if (e.timeout || e.locked) stopped = true;
+          errs.push(n + '번째 줄 ' + name + ' — ' + (e.message || e) + (stopped ? ' 이번 명단은 보내지 않았어요.' : ''));
+          keep(req);
+        }
+      }
+      // 앞 학생의 응답이 끊겨도 뒤 학생의 처음 요청 번호와 반이 남는다
+      for (; j < ready.length; j++) {
+        const { n, name, cls, phone, parent, cid, req, lk, keep } = ready[j];
+        if (stopped) { keep(req); continue; }
+        $('bMsg').textContent = (j + 1) + ' / ' + ready.length + ' 등록 중… (창을 닫지 마세요)';
+        let saved = false;
+        try {
+          const r = await bulkCreate(n, { action: 'create_student', name, phone: phone || null, parent_phone: parent || null, class_ids: cid, class_names: cid.length ? { [cid[0]]: cls } : {}, req });   // class_names = 이 줄에 적힌 반 이름 — 줄마다 서버가 지금 이름과 같은지 확인한다
+          // 이미 등록돼 있던 학생이면 서버에 저장된 연락처로 카드를 만든다(이번 줄에서 고친 반·연락처는 반영되지 않음 — 끝에 대조해 알린다)
+          const ph = digits(r.existed ? r.student.phone || r.student.parent_phone : phone || parent);
+          out.push({ name: r.student.name, id: r.student.login_id, pw: r.password, seq: issuedSeq(r), line: n + '번째 줄', existed: r.existed, sid: r.student.id, sent: r.existed ? null : { phone, parent, cids: cid, cn: cid.length ? { [cid[0]]: cls } : {} }, tag: n + '번째 줄' + (cls && !r.existed ? ' · ' + cls : '') + (ph.length >= 4 ? ' · 연락처 끝 ' + ph.slice(-4) : '') + (r.existed ? ' · 이미 등록돼 있던 학생' : '') });
+          saved = true;
+          if (r.existed) existedChk.push({ n, name, sid: r.student.id, cid: cid[0] || null, cls, phone: telKey(phone), parent: telKey(parent) });   // 빈 칸도 «비움»으로 대조한다
+          doneReqs.add(req);                                       // «#요청» 붙은 줄이 성공한 것도 같은 묶음 판정에 바로 반영
+          if (r.note) errs.push(n + '번째 줄 ' + name + ': ' + r.note);
+          // 저장도 잠금 안에서 최신 기록을 다시 읽어 합친다(다른 탭이 그 사이 키운 묶음 크기 grp 를 줄이지 않게 — 큰 쪽을 남김)
+          //  («#요청»·«#새로» 붙은 줄은 보내기 전에 bulkLink 로 이미 남겼다)
+          if (lk) await bulkLock(() => {
+            let cur = null; try { cur = JSON.parse(localStorage.getItem(BULK_PFX + lk)); } catch (e) {}
+            const v = { ...reqs[lk], at: Date.now(), done: true };
+            if (cur && cur.r === v.r) v.grp = Math.max(+cur.grp || 1, +v.grp || 1);
+            reqs[lk] = v; bulkPut(lk, v);
+          });   // 성공한 줄도 번호를 남긴다(같은 명단을 다시 붙여도 중복 없음 — 못 적어도 서버에 요청 번호가 남아 있어 판정은 서버 기준)
+        }
+        catch (e) {
+          if (saved) {
+            // 등록 뒤 기기 기록을 갱신하지 못해도 성공한 줄은 다시 보내지 않는다
+            stopped = true;
+            errs.push(n + '번째 줄 ' + name + '은 등록을 확인했어요. 이 기기의 기록을 갱신하지 못해 다음 줄부터 멈췄어요. ' + (e.message || e));
+            continue;
+          }
+          if (e.unsure || e.timeout || e.locked) stopped = true;
+          if (e.unsure) unsure.push(n + '번째 줄 «' + name + '» — ' + e.message);
+          else errs.push(n + '번째 줄 ' + name + ' — ' + (e.message || e) + (e.timeout || e.locked ? ' 이 줄부터 보내지 않았어요.' : ''));
+          keep(req);
+        }
+      }
+      // 이미 등록된 학생과 똑같은 «연락처 없는 줄»: 같은 학생인지 10줄씩 모두 보여 주고 확인받는다.
+      //  [취소]는 아무것도 등록하지 않고 줄을 남긴다(브라우저가 확인 창을 막아도 새 계정이 생기지 않게) — 새 동명이인은 «#새로»로 등록한다
+      for (; p < again.length; p += 10) {
+        const g = again.slice(p, p + 10);
+        const same = confirm('연락처 없이 적은 줄 가운데, 전에 같은 이름·반으로 등록한 학생과 똑같은 줄이 있어요(' + (p / 10 + 1) + '/' + Math.ceil(again.length / 10) + '쪽 · 모두 ' + again.length + '줄). 아직 보내지 않았어요.\n\n'
+          + g.map(x => x.n + '번째 줄 «' + x.name + '»(' + (x.cls || '반 없음') + ') — 이미 등록된 학생: 아이디 «' + x.st.login_id + '» · 등록 기록 ' + fmt(x.at)).join('\n')
+          + '\n\n모두 같은 학생이면(명단을 다시 붙인 것) [확인] — 새로 만들지 않고 «이미 등록돼 있던 학생»으로 정리해요.\n한 명이라도 다른 학생(동명이인)이면 [취소] — 이 줄들을 등록하지 않고 명단에 남겨 두어요. 다른 학생인 줄은 끝에 «#새로»를 붙이고, 같은 학생인 줄은 지운 뒤 다시 등록해 주세요.');
+        g.forEach(x => {
+          if (same) {
+            out.push({ name: x.st.name, id: x.st.login_id, existed: true, sid: x.st.id, sent: null, tag: x.n + '번째 줄 · 이미 등록돼 있던 학생' });
+            existedChk.push({ n: x.n, name: x.name, sid: x.st.id, cid: x.cid, cls: x.cls, phone: '', parent: '' });
+          } else {
+            errs.push(x.n + '번째 줄 ' + x.name + ': 전에 같은 이름·반으로 등록한 학생(아이디 «' + x.st.login_id + '»)이 있어 보내지 않았어요. 다른 학생(동명이인)이면 줄 끝에 «#새로»를 붙여 다시 등록하고, 같은 학생이면 이 줄을 지워 주세요');
+            x.keep(null);
+          }
+        });
+      }
+      // 잠금은 «실패한 줄만 남기기·목록 새로 고침»까지 끝낸 뒤에 푼다(그 전에 다시 누르면 성공한 학생이 또 등록됨)
+      await loadCore(); renderStudents();
+      // 이미 등록돼 있던 학생: 이번 줄의 반·연락처가 실제 등록 내용과 다르면 알린다(서버는 처음 등록 내용을 그대로 둔다)
+      if (coreErr) { await loadCore(); renderStudents(); }   // 못 읽었으면 한 번 더 읽어 본다
+      if (coreErr && existedChk.length) errs.push('이미 등록돼 있던 학생 ' + existedChk.length + '명(' + existedChk.map(x => x.n + '번째 줄').join(', ') + ')은 이번 줄 내용과 같은지 확인하지 못했어요(목록을 못 읽음) — 학생 목록에서 열어 확인해 주세요');
+      if (!coreErr) for (const x of existedChk) {
+        const st = students.find(s => s.id === x.sid);
+        if (!st) { errs.push(x.n + '번째 줄 ' + x.name + ': 이미 등록돼 있던 학생인데 지금 목록에 없어요(그 사이 지워졌을 수 있어요) — 학생 목록을 확인해 주세요'); continue; }
+        const diff = [], mine = classesOf(x.sid);
+        if (studentName(st.name) !== x.name) diff.push('이름');
+        if (x.cid ? !mine.includes(x.cid) : mine.length) diff.push(x.cls ? '반 «' + x.cls + '»' : '반(비움)');
+        if (telKey(st.phone) !== x.phone) diff.push(x.phone ? '학생 연락처' : '학생 연락처(비움)');
+        if (telKey(st.parent_phone) !== x.parent) diff.push(x.parent ? '보호자 연락처' : '보호자 연락처(비움)');
+        if (diff.length) errs.push(x.n + '번째 줄 ' + x.name + ': 이미 등록돼 있던 학생이라 이번 줄에 적은 내용(' + diff.join('·') + ')은 반영되지 않았어요 — 학생 목록에서 그 학생을 열어 고쳐 주세요' + (studentName(st.name) !== x.name ? '(다른 학생을 적은 줄이면 «#요청:…» 없이 줄 끝에 «#새로»를 붙여 다시 등록하세요)' : ''));
+      }
+    } catch (e) {
+      // 나머지 줄을 정리하다 멈춰도 성공한 카드는 가려 둔 채 다시 확인할 수 있게 한다
+      coreErr = e.message || String(e);
+      errs.push('등록 결과를 모두 확인하지 못했어요. 먼저 로그인 카드를 챙기고 남은 줄을 확인해 주세요. ' + coreErr);
+      again.slice(p).forEach(x => x.keep(null));
+      ready.slice(j).forEach(x => x.keep(x.req));
+      for (; i < raw.length; i++) failed.push(raw[i].src);
+    } finally {
+      $('bText').value = failed.join('\n');
+      if (failed.length) { $('bMsg').textContent = '다시 확인할 ' + failed.length + '줄만 남겨 두었어요. 반이 달라졌다는 안내가 있으면 반 이름을 확인하고 고친 뒤 다시 «등록»을 눌러 주세요(줄 끝의 «#요청:…»은 지우지 마세요 — 같은 학생이 두 번 등록되지 않게 하는 번호예요).'; $('bMsg').className = 'msg err'; }
+      else { $('bMsg').textContent = ''; }
+      bulkBusy = false; $('bGo').disabled = false; $('bCancel').disabled = false; $('bText').readOnly = false;
+    }
+    if (!failed.length) closeDlg($('dBulk'));
+    showCreds(out, [out.length ? '' : '등록을 확인한 학생이 없어요.',
+      unsure.length ? '[등록 결과를 모르는 줄]\n' + unsure.join('\n') + '\n등록됐을 수 있어요. 그 뒤의 줄은 보내지 않았어요. 위에 로그인 정보가 있으면 먼저 챙겨 주세요. 남은 줄은 «#요청:…»을 지우지 말고 그대로 다시 등록해 주세요.' : '',
+      errs.length ? '[확인할 내용]\n' + errs.join('\n') : ''].filter(Boolean).join('\n\n'));
+  };
+
+  // =============================== 반 ===============================
+  // 한 칸을 저장한 뒤 그 칸만 새로 맞춘다(다른 반에 쓰던 글·커서·한글 조합을 그대로 둔다)
+  async function classSaved(i){
+    await loadCore();
+    if (location.hash !== '#classes') { show(); return; }
+    if (!i.isConnected) return;
+    const c = classes.find(x => x.id === (i.dataset.name || i.dataset.sort));
+    if (coreErr || !c) {
+      i.value = i.defaultValue;
+      alert(coreErr ? '저장 뒤 반 목록을 다시 읽지 못했어요. 쓰던 칸을 마친 뒤 «반» 탭을 다시 눌러 확인해 주세요.' : '그 사이 반이 지워졌어요. 쓰던 칸을 마친 뒤 «반» 탭을 다시 눌러 주세요.');
+      return;
+    }
+    i.value = i.defaultValue = i.dataset.name ? c.name : String(c.sort_order || 0);
+    i.disabled = false;
+  }
+  const classDrafts = new Map(), classDeleting = new Set();
+  function renderClasses(){
+    // 목록을 갈아 끼우기 전에 쓰던 이름과 처음 본 이름을 함께 보관한다. 조회 실패 때도 남긴다
+    const focus = document.activeElement;
+    let cursor = null;
+    $('cBody').querySelectorAll('input[data-name]').forEach(i => {
+      if (i.disabled) return;
+      const id = i.dataset.name, d = classDrafts.get(id);
+      i.onchange = null;
+      if (i.value === i.defaultValue) classDrafts.delete(id);
+      else classDrafts.set(id, { base: d ? d.base : i.defaultValue, value: i.value });
+      if (i === focus) cursor = { id, start: i.selectionStart, end: i.selectionEnd };
+    });
+    if (coreErr) { $('cBody').innerHTML = '<tr><td colspan="4">' + errBox(coreErr) + '</td></tr>'; return; }
+    $('cBody').innerHTML = classes.length ? classes.map(c => '<tr>'
+      + '<td><input class="in" style="width:70px;padding:6px" type="number" value="' + (c.sort_order || 0) + '" data-sort="' + esc(c.id) + '"></td>'
+      + '<td><input class="in" style="padding:6px 10px" value="' + esc(c.name) + '" data-name="' + esc(c.id) + '" maxlength="40"></td>'
+      + '<td>' + members.filter(m => m.class_id === c.id).length + '명</td>'
+      + '<td><button class="btn small danger" data-cdel="' + esc(c.id) + '">지우기</button></td></tr>').join('')
+      : '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:30px">반이 없어요. 위에서 만드세요.</td></tr>';
+    for (const [id, d] of classDrafts) {
+      if (classes.some(c => c.id === id)) continue;
+      classDrafts.delete(id);
+      alert('이름을 고치던 «' + d.base + '» 반이 그 사이 지워졌어요. 쓰던 이름은 «' + d.value + '»이에요.');
+    }
+    $('cBody').querySelectorAll('[data-name]').forEach(i => {
+      const id = i.dataset.name, d = classDrafts.get(id);
+      const note = document.createElement('div');
+      const clear = () => { classDrafts.delete(id); note.remove(); i.onchange = save; };
+      const save = async () => {
+        if (i.disabled || !i.isConnected) return;
+        clear();
+        if (i.value === i.defaultValue) return;
+        // 이 행을 그릴 때 본 이름 그대로일 때만 고친다
+        i.disabled = true;
+        let r; try { r = await sb.from('classes').update({ name: i.value.trim() }).eq('id', id).eq('name', i.defaultValue).select('id'); } catch (e) { r = { error: e }; }
+        if (r.error) alert(/unique|duplicate/i.test(r.error.message) ? '같은 이름의 반이 이미 있어요.' : (r.error.message || r.error));
+        else if (!r.data.length) {
+          classDrafts.set(id, { base: i.defaultValue, value: i.value });
+          alert('그 사이 반 이름이 바뀌었거나 반이 지워져 저장하지 않았어요. 새 목록에서 확인해 주세요.');
+          await loadCore(); renderClasses(); return;
+        }
+        await classSaved(i);
+      };
+      i.onchange = save;
+      if (d && d.value !== i.defaultValue) {
+        i.value = d.value;
+        const changed = d.base !== i.defaultValue;
+        note.className = changed ? 'credwarn' : 'sub';
+        note.innerHTML = (changed ? '그 사이 반 이름이 «' + esc(d.base) + '»에서 «' + esc(i.defaultValue) + '»(으)로 바뀌었어요. 쓰던 이름으로 바꿀 때만 저장해 주세요.' : '쓰던 이름을 불러왔어요.')
+          + ' <button class="btn small">저장</button> <button class="btn small">취소</button>';
+        i.after(note);
+        // 복원한 값은 칸을 벗어나는 것만으로 저장하지 않는다
+        i.onchange = null;
+        const [ok, cancel] = note.querySelectorAll('button');
+        ok.onclick = save;
+        cancel.onclick = () => { i.value = i.defaultValue; clear(); };
+      } else classDrafts.delete(id);
+      if (cursor && cursor.id === id && location.hash === '#classes') {
+        i.focus({ preventScroll: true }); i.setSelectionRange(cursor.start, cursor.end);
+      }
+    });
+    $('cBody').querySelectorAll('[data-sort]').forEach(i => i.onchange = async () => {
+      i.disabled = true;
+      try { const r = await sb.from('classes').update({ sort_order: +i.value || 0 }).eq('id', i.dataset.sort); if (r.error) throw r.error; }
+      catch (e) { alert('반 순서를 저장했는지 확인해 주세요. ' + (e.message || e)); }
+      finally { await classSaved(i); }
+    });
+    $('cBody').querySelectorAll('[data-cdel]').forEach(b => b.onclick = async () => {
+      const c = { id: b.dataset.cdel, name: b.closest('tr').querySelector('[data-name]').defaultValue };   // 이 행을 그릴 때 본 반 이름(확인 창에 보이는 이름 = 삭제 조건)
+      if (classDeleting.has(c.id)) return;
+      if (!confirm('«' + c.name + '» 반을 지울까요? 이 반의 질의응답 글과 사진도 함께 지워지고, 이 반 전체로 준 보강 영상 권한도 사라져요. 학생 계정은 남아요.')) return;
+      // 반(과 그 반 질문 글)을 먼저 지우고, 그다음 그 반 폴더의 사진 파일을 지운다.
+      // 사진 지우기가 중간에 실패해도 «사진만 사라진 질문»은 생기지 않고, 남은 파일은 «사진 정리»로 지울 수 있다
+      // 확인받은 이름 그대로일 때만 지운다(그 사이 다른 창·AI 가 이름을 바꿔 새 학기 반으로 쓰고 있으면 지우지 않는다)
+      classDeleting.add(c.id); b.disabled = true;
+      try {
+        let r; try { r = await vWrite(sb.from('classes').delete().eq('id', c.id).eq('name', c.name).select('id')); } catch (error) { r = { error }; }
+        if (netUnsure(r) || (!r.error && !Array.isArray(r.data))) {
+          // 관리자 자격을 확인한 조회에서 해당 반이 없어야 사진을 지운다
+          const fate = await settle(async () => {
+            try {
+              const q = await adminRead(sb.from('classes').select('id').eq('id', c.id), 6000);
+              return q.error || !Array.isArray(q.data) ? '?' : q.data.length ? 'same' : 'done';
+            } catch (e) { return '?'; }
+          });
+          if (fate !== 'done') {
+            alert('«' + c.name + '» 반의 삭제 결과를 확인하지 못했어요. 뒤늦게 지워질 수 있어요. 사진은 정리하지 않았어요. 잠시 뒤 «반» 탭을 다시 눌러 확인하고, 반이 지워졌으면 «사진 정리»를 눌러 주세요.');
+            await loadCore(); renderClasses(); return;
+          }
+          alert('응답은 끊겼지만 «' + c.name + '» 반이 지워진 것을 확인했어요. 남은 사진도 정리할게요.');
+        } else if (r.error) {
+          return alert('반을 지우지 못했어요. ' + (r.error.message || r.error));
+        } else if (!r.data.length) {
+          alert('그 사이 반 이름이 바뀌었거나 이미 지워졌어요. 사진은 정리하지 않았어요. 새 목록에서 확인해 주세요.');
+          await loadCore(); renderClasses(); return;
+        }
+        classDrafts.delete(c.id);
+        const input = b.closest('tr').querySelector('[data-name]');
+        if (input) input.disabled = true;
+        await loadCore(); renderClasses();
+        try { await within(removeFolder(c.id), 15000); }
+        catch (e) { alert('반은 지워졌지만 사진이 남았을 수 있어요. 아래 «사진 정리»를 눌러 주세요.'); }
+      } finally { classDeleting.delete(c.id); b.disabled = false; }
+    });
+  }
+  // 저장 공간의 한 폴더(= 반 id) 안 파일을 전부 지운다
+  async function listFolder(folder){
+    const out = [];
+    for (let off = 0; ; off += 1000) {
+      const { data, error } = await sb.storage.from('qna-images').list(folder, { limit: 1000, offset: off, sortBy: { column: 'name', order: 'asc' } });
+      if (error) throw error;
+      (data || []).forEach(f => { if (f.id) out.push({ path: folder + '/' + f.name, created: f.created_at }); });
+      if (!data || data.length < 1000) return out;
+    }
+  }
+  // 실제로 지워진 파일 수를 돌려준다(서버가 «질문에 붙은 사진»은 지우지 않으므로 요청 수와 다를 수 있다)
+  async function removePaths(paths){
+    let n = 0;
+    for (let i = 0; i < paths.length; i += 100) { const x = await sb.storage.from('qna-images').remove(paths.slice(i, i + 100)); if (x.error) throw x.error; n += (x.data || []).length; }
+    return n;
+  }
+  async function removeFolder(folder){ await removePaths((await listFolder(folder)).map(f => f.path)); }
+  // 사진 정리: ① 없는 반의 폴더 ② 하루 넘게 질문에 안 붙은 사진 ③ (고른 경우) 오래된 질문의 사진
+  $('cClean').onclick = async () => {
+    const days = +$('cOldM').value, m = $('cCleanMsg'), dayLabel = $('cOldM').selectedOptions[0].textContent;
+    if (!confirm('질문에 붙지 않은 사진' + (days ? '과 ' + dayLabel + ' 넘은 질문의 사진' : '') + '을 지울까요? 지운 사진은 되돌릴 수 없어요.' + (days ? '\n(오래된 질문의 사진은 몇 장인지 한 번 더 보여 드려요)' : ''))) return;
+    $('cClean').disabled = true; m.textContent = '정리 중…'; m.className = 'msg';
+    try {
+      await loadCore();
+      if (coreErr) throw new Error('반 목록을 불러오지 못했어요(' + coreErr + ')');   // 반 목록 없이 정리하면 새 반의 사진까지 지울 수 있다
+      // 기준 시각은 서버에서 받는다(이 컴퓨터의 날짜가 틀려도 최근 사진을 지우지 않게). 못 받으면 아무것도 지우지 않는다
+      const nw = await sb.rpc('kit_now'), srvNow = nw.error || !nw.data ? NaN : new Date(nw.data).getTime();
+      if (!(srvNow > 0)) throw new Error('서버 시각을 확인하지 못해 아무것도 지우지 않았어요' + (nw.error ? '(' + nw.error.message + ')' : ''));
+      const posts = await fetchAll((a, b2) => sb.from('qna_posts').select('id,image_paths,created_at').order('id').range(a, b2));
+      const used = new Set(posts.flatMap(p => p.image_paths || []));
+      const top = [];
+      for (let off = 0; ; off += 1000) {
+        const { data, error } = await sb.storage.from('qna-images').list('', { limit: 1000, offset: off });
+        if (error) throw error;
+        (data || []).forEach(f => top.push(f));
+        if (!data || data.length < 1000) break;
+      }
+      let gone = 0;
+      const dayAgo = srvNow - 24 * 3600e3;
+      for (const f of top) {
+        if (f.id) { if (!used.has(f.name)) gone += await removePaths([f.name]); continue; }      // 폴더 밖 파일
+        const files = await listFolder(f.name);
+        const known = classes.some(c => c.id === f.name);
+        const del = files.filter(x => !used.has(x.path) && (!known || !x.created || new Date(x.created).getTime() < dayAgo)).map(x => x.path);
+        gone += await removePaths(del);   // 그 사이 질문에 붙은 사진은 서버가 지우지 않는다
+      }
+      let oldN = 0, skipped = false;
+      if (days) {
+        const cut = srvNow - days * 24 * 3600e3;
+        const olds = posts.filter(p => (p.image_paths || []).length && new Date(p.created_at).getTime() < cut);
+        const nPic = olds.reduce((t, p) => t + p.image_paths.length, 0);
+        if (olds.length && !confirm(dayLabel + ' 넘은 질문 ' + olds.length + '개의 사진 ' + nPic + '장을 지울까요? (글·답변은 남아요)')) { skipped = true; olds.length = 0; }
+        for (const p of olds) {
+          const r = await sb.from('qna_posts').update({ image_paths: [] }).eq('id', p.id).lt('created_at', new Date(cut).toISOString()).select('id');   // 글에서 먼저 떼고
+          if (r.error) throw r.error;
+          if (!r.data.length) continue;                                                                    // 그 사이 지워진 질문
+          oldN += await removePaths(p.image_paths);                                                         // 파일을 지운다
+        }
+      }
+      m.textContent = '지웠어요: 안 붙은 사진 ' + gone + '장' + (days ? (skipped ? ' · 오래된 질문 사진은 지우지 않음' : ' · 오래된 질문 사진 ' + oldN + '장') : ''); m.className = 'msg ok';
+    } catch (e) { m.textContent = '정리하다 멈췄어요: ' + (e.message || e) + ' — 다시 눌러 주세요.'; m.className = 'msg err'; }
+    finally { $('cClean').disabled = false; }
+  };
+  $('cAdd').onclick = async () => {
+    const n = $('cName').value.trim(); if (!n) return;
+    if (coreErr) return alert('반 목록을 불러오지 못했어요. 새로 고친 뒤 다시 해 주세요.');
+    const r = await sb.from('classes').insert({ name: n, sort_order: classes.length });
+    if (r.error) return alert(/unique|duplicate/i.test(r.error.message) ? '같은 이름의 반이 이미 있어요.' : r.error.message);
+    $('cName').value = ''; await loadCore(); renderClasses();
+  };
+
+  // =============================== 질의응답 ===============================
+  let qStatus = 'open';
+  const qWaiting = 'status.eq.open,hold.eq.true';   // 학생에게 아직 답변이 보이지 않는 질문
+  // 반·상태를 바꾸면 이전 목록·«더 보기»를 바로 지운다(이전 반의 마지막 번호로 새 반을 이어 읽지 않게)
+  const qReset = () => { qSeq++; qRows = []; $('qList').innerHTML = '<div class="empty">불러오는 중…</div>'; };
+  $('qTabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { if (!qLeaveOk()) return; qStatus = b.dataset.s; $('qTabs').querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b)); qReset(); loadQna(); });
+  $('qClass').onchange = () => { if (!qLeaveOk()) { $('qClass').value = qKey.split('|')[1] || ''; return; } qReset(); loadQna(); };
+  async function countOpen(){
+    const { count, error } = await adminRead(sb.from('qna_posts').select('id', { count: 'exact', head: true }).or(qWaiting)).catch(error => ({ error }));
+    if (KIT.authGone()) return;
+    if (error) { $('qnaCnt').style.display = ''; $('qnaCnt').textContent = '?'; $('qnaCnt').title = '답변 대기 수를 확인하지 못했어요'; return; }
+    $('qnaCnt').title = '답변 대기와 선생님 확인 전이라 학생에게 보이지 않는 질문을 함께 세요.'; $('qnaCnt').style.display = count ? '' : 'none'; $('qnaCnt').textContent = count || '';
+  }
+  // 선생님이 쓰는 중인 답변(질문 번호별): { t: 글, base: 쓰기 시작할 때의 질문 상태 } — 다른 질문을 저장하거나 «더 보기»로
+  // 다시 그려도 글을 되살리고, 저장할 때는 «쓰기 시작할 때» 상태와 비교한다(그 사이 AI 가 바꾼 답변을 모르고 덮지 않게)
+  const drafts = {};
+  // 답변에 붙은 참고 자료를 저장할 때 남길지 지울지 고른 것(질문 번호별) — 고른 때의 판(rev)에서만 쓴다(그 사이 참고 자료가 바뀌었으면 다시 고르게)
+  const srcPick = {};
+  const srcPickOf = r => { const p = srcPick[r.id]; return p && p.rev === r.rev ? p.v : ''; };
+  const srcOf = r => r.status === 'answered' && Array.isArray(r.sources) ? r.sources : [];
+  const srcText = r => srcOf(r).map(s => '· ' + (s.title || '') + (s.page ? ' ' + s.page : '')).join('\n');
+  // 참고 자료가 같은지 비교하는 글(없음과 빈 목록은 같게, 칸 순서는 상관없게)
+  const srcKey = a => JSON.stringify((Array.isArray(a) ? a : []).map(s => Object.entries(s || {}).sort()));
+  const snap = r => ({ rev: r.rev, target: r.target, className: r.className });                        // 판 번호(고칠 때마다 1씩 오름) — 이 판일 때만 저장
+  const oldDraft = r => { const d = drafts[r.id]; return !!d && (!d.base || d.base.rev !== r.rev || d.base.target !== r.target); };
+  const savingIds = new Set();                              // 저장 중인 질문(목록을 다시 그려도 카드를 잠가 둔다)
+  // 지금 목록에 보이는 질문의 쓰던 답변만 묻는다(그 사이 다른 목록으로 옮겨 간 질문의 답변은 그 목록에서 다시 보이게 남겨 둔다)
+  const qLeaveOk = () => {
+    const vis = qRows.map(r => r.id).filter(id => drafts[id] && drafts[id].t.trim() && !drafts[id].unsure && !savingIds.has(id) && !qDelWait.has(id));
+    if (!vis.length) return true;
+    if (!confirm('저장하지 않은 답변이 있어요. 다른 목록으로 바꾸면 지워져요. 바꿀까요?')) return false;
+    vis.forEach(id => delete drafts[id]); return true;
+  };
+  // 삭제 응답이 끊긴 질문은 관리자 권한으로 글이 없어진 것을 확인한 뒤에만 사진을 지운다
+  const qDelWait = new Map();
+  const qRead = q => within(q, 6000).catch(error => ({ error }));
+  async function qDelLook(id){
+    const ex = await qRead(sb.rpc('qna_admin_exists', { p_id: id }));
+    return ex.error || typeof ex.data !== 'boolean' ? '?' : ex.data ? 'same' : 'done';
+  }
+  async function qDelPhotos(id, paths){
+    delete drafts[id]; delete srcPick[id];
+    if (!paths.length) return;
+    try { await within(removePaths(paths), 15000); }
+    catch (e) { alert('#' + id + ' 질문은 지워졌어요. 사진이 남았을 수 있으니 «반» 탭에서 «사진 정리»를 눌러 주세요.'); }
+  }
+  async function qDelAgain(){
+    for (const [id, paths] of qDelWait) {
+      if (savingIds.has(id) || await qDelLook(id) !== 'done' || qDelWait.get(id) !== paths) continue;
+      qDelWait.delete(id); await qDelPhotos(id, paths);
+    }
+  }
+  let qKey = '';
+  // 50개씩. «더 보기»로 다음 50개(대기·확인 대기는 오래된 것부터, 전체는 최근 것부터). 요청 번호로 늦게 온 결과는 버린다
+  let qSeq = 0, qRows = [];
+  async function loadQna(more){
+    if (qDelWait.size) qDelAgain();
+    const key = qStatus + '|' + $('qClass').value;
+    if (more && key !== qKey) return;                       // 다른 반·상태의 «더 보기»
+    const seq = ++qSeq, asc = qStatus !== 'all', last = more && qRows.length ? qRows[qRows.length - 1].id : null;
+    let q = sb.from('qna_posts').select('*').order('id', { ascending: asc }).limit(50);
+    if (qStatus === 'open') q = q.or(qWaiting);
+    if (qStatus === 'unchecked') q = q.in('status', ['answered', 'declined']).eq('answered_by', 'ai').is('checked_at', null);   // AI 답변 + AI «답변 안 함»
+    if ($('qClass').value) q = q.eq('class_id', $('qClass').value);
+    if (last !== null) q = asc ? q.gt('id', last) : q.lt('id', last);
+    const { data: got, error } = await adminRead(q).catch(error => ({ error }));
+    if (seq !== qSeq) return;
+    countOpen();
+    if (error) { $('qList').innerHTML = '<div class="empty">불러오지 못했어요: ' + esc(error.message) + '</div>'; return; }
+    const rows = more ? qRows.concat(got) : got;
+    const urls = await within(signUrls('qna-images', rows.flatMap(r => r.image_paths || [])), 16000).catch(() => ({}));
+    if (seq !== qSeq) return;
+    // 질문을 읽은 뒤마다 반·작성자를 새로 확인한다(탭·더 보기·저장 충돌 뒤 재조회도 같게)
+    await loadCore(); if (seq !== qSeq) return;
+    if (coreErr) { $('qList').innerHTML = errBox(coreErr); return; }
+    classOptions($('qClass'), '모든 반');
+    if (qStatus + '|' + $('qClass').value !== key) return loadQna();
+    if (rows.some(r => !students.some(s => s.id === r.author_id) || !classes.some(c => c.id === r.class_id))) {
+      $('qList').innerHTML = errBox('질문의 반이나 작성자를 확인하지 못했어요'); return;
+    }
+    if (!rows.length) { qRows = []; $('qList').innerHTML = '<div class="empty">' + (qStatus === 'open' ? '답변 기다리는 질문이 없어요.' : qStatus === 'unchecked' ? '확인할 AI 답변이 없어요.' : '질문이 없어요.') + '</div>'; return; }
+    qRows = rows; qKey = key;
+    $('qList').innerHTML = rows.map(r => {
+      const s = students.find(x => x.id === r.author_id);
+      r.className = cname(r.class_id);
+      r.target = '반 «' + r.className + '» · ' + s.name + ' (아이디 «' + s.login_id + '»)';
+      const aiTag = r.answered_by === 'ai' ? (r.checked_at ? '<span class="tag ok">' + esc(C.AI_NAME) + ' · 확인함</span>' : '<span class="tag bad">' + esc(C.AI_NAME) + ' · 확인 전</span>') : '';
+      const st = r.status === 'open' ? '<span class="tag warn">답변 대기</span>' : r.status === 'declined' ? '<span class="tag">답변 안 함</span>' + aiTag
+        : r.answered_by === 'teacher' ? '<span class="tag ok">선생님 답변</span>' : aiTag;
+      const held = r.hold ? '<span class="tag bad">학생에게 아직 안 보임 — 선생님 확인 필요</span>' : '';
+      const imgs = (r.image_paths || []).map((p, j) => '<span data-photo="' + esc(p) + '" data-num="' + (j + 1) + '"></span>').join('');
+      const cur = r.answer ? '<div class="ans' + (r.status === 'declined' ? ' declined' : '') + '"><div class="lbl">' + (r.hold ? 'AI 답변(붙잡아 둠 — 확인하면 학생에게 보여요)' : '지금 학생에게 보이는 답변') + ' · ' + esc(fmt(r.answered_at)) + '</div><div class="txt">' + esc(r.answer) + '</div></div>' : '';
+      const note = (r.ai_note ? '<p class="sub" style="margin-top:6px">' + (r.status === 'answered' ? '붙잡아 둔 까닭(선생님만 봄): ' : 'AI 메모(선생님만 봄): ') + esc(r.ai_note) + '</p>' : '')
+        + (r.status === 'answered' && Array.isArray(r.sources) && r.sources.length ? '<p class="sub" style="margin-top:6px">참고 자료(학생에게 제목·쪽만 보임): ' + r.sources.map(s => esc(s.title || '') + (s.page ? ' ' + esc(s.page) : '')).join(' · ') + '</p>' : '');
+      return '<div class="q qa" data-id="' + r.id + '"><div class="q-head"><span class="tag brand">' + esc(cname(r.class_id)) + '</span><span class="who">' + nameTag(s) + '</span><span>' + esc(fmt(r.created_at)) + '</span>' + st + held + '<span class="sp"></span><span>#' + r.id + '</span></div>'
+        + '<div class="q-body">' + esc(r.body) + '</div>' + (imgs ? '<div class="q-imgs">' + imgs + '</div>' : '')
+        + cur + note
+        + (oldDraft(r) ? '<p class="credwarn">초안을 쓴 뒤 질문이나 반·작성자 정보가 바뀌었어요. 지금 질문과 답변을 다시 읽고 초안을 확인해 주세요.</p>' : '')
+        + '<textarea class="in" placeholder="답변 쓰기 — 수식은 $x^2$ 처럼 (학생 이름·연락처는 적지 마세요 — AI 앱에도 전달돼요)">' + esc(drafts[r.id] !== undefined ? drafts[r.id].t : (r.status === 'answered' ? r.answer || '' : '')) + '</textarea>'
+        + (srcOf(r).length ? '<label class="sub" style="display:block;margin-top:8px">선생님 답변으로 저장할 때 참고 자료 ' + srcOf(r).length + '개를 <select class="in" data-src style="width:auto;padding:4px 8px;font-size:14px">' + [['', '고르세요'], ['keep', '남기기'], ['drop', '지우기']].map(o => '<option value="' + o[0] + '"' + (srcPickOf(r) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>' : '')
+        + '<div class="acts"><button class="btn primary small" data-act="save">선생님 답변으로 저장</button>'
+        + (r.answered_by === 'ai' && r.status !== 'open' ? '<button class="btn small" data-act="check">' + (r.checked_at ? (r.held_once ? '확인 취소(다시 학생에게 안 보이게)' : '확인 취소') : r.status === 'declined' ? '✔ 확인 («답변 안 함» 그대로 둠)' : r.hold ? '✔ 확인하고 학생에게 보이기' : '✔ 확인 (AI 답변 그대로 둠)') + '</button>' : '')
+        + (r.status === 'open' ? '<button class="btn small" data-act="decline">공부 질문 아님 — 답변 안 함</button>' : '')
+        + '<button class="btn small danger" data-act="del" style="margin-left:auto">질문 지우기</button></div></div>';
+    }).join('') + (got.length === 50 ? '<div style="text-align:center;margin:8px 0 20px"><button class="btn" id="qMore">더 보기</button></div>' : '');
+    if ($('qMore')) $('qMore').onclick = () => { $('qMore').disabled = true; loadQna(true); };
+    renderMath($('qList'));
+    $('qList').querySelectorAll('[data-photo]').forEach(box => {
+      const path = box.dataset.photo, id = +box.closest('.qa').dataset.id;
+      const failed = () => {
+        if (!box.isConnected || KIT.authGone()) return;
+        box.innerHTML = '<span class="sub" role="alert" style="color:var(--bad)">사진을 불러오지 못했어요.</span> <button class="btn small">다시 읽기</button>';
+        const b = box.querySelector('button');
+        b.disabled = savingIds.has(id);
+        b.onclick = async () => {
+          if (savingIds.has(id)) return;
+          box.textContent = '사진을 다시 읽고 있어요…';
+          const fresh = await within(signUrls('qna-images', [path], true), 16000).catch(() => ({}));
+          showPhoto(fresh[path]);
+        };
+      };
+      const showPhoto = url => {
+        if (!box.isConnected || KIT.authGone()) return;
+        if (!url) return failed();
+        const i = new Image();
+        i.alt = '질문 사진 ' + box.dataset.num;
+        i.onerror = failed;
+        i.onclick = () => { $('zoomImg').src = i.src; $('zoom').classList.add('on'); };
+        box.replaceChildren(i); i.src = url;
+      };
+      showPhoto(urls[path]);
+    });
+    $('qList').querySelectorAll('[data-act]').forEach(b => b.onclick = () => qAct(b.closest('.qa'), b.dataset.act, qRows));
+    $('qList').querySelectorAll('[data-src]').forEach(x => x.onchange = () => { const id = +x.closest('.qa').dataset.id, r = qRows.find(y => y.id === id); if (r) srcPick[id] = { rev: r.rev, v: x.value }; });
+    $('qList').querySelectorAll('.qa').forEach(c => { if (savingIds.has(+c.dataset.id)) lockCard(c, true); });
+    $('qList').querySelectorAll('.qa textarea').forEach(t => t.oninput = () => {
+      const id = +t.closest('.qa').dataset.id, r = qRows.find(x => x.id === id);
+      if (!drafts[id]) drafts[id] = { t: '', base: r ? snap(r) : null };
+      drafts[id].t = t.value;
+    });
+  }
+  $('zoom').onclick = () => $('zoom').classList.remove('on');
+  // 저장 중인 카드는 글·단추를 잠근다(저장하는 사이 더 쓴 글이 저장 뒤 사라지지 않게)
+  const lockCard = (card, on) => card.querySelectorAll('textarea, button, select').forEach(x => x.disabled = on);
+  // 응답을 받지 못해 결과를 모르는 실패인지(연결 끊김·게이트웨이 시간 초과) — 서버가 분명히 거절한 것(4xx·DB 오류 번호가 있는 5xx)과 구분한다
+  const netUnsure = r => !!(r && r.error) && !(r.status >= 400 && r.status !== 408 && (r.status < 500 || r.error.code));
+  // 결과를 모르는 질문 저장을 다시 읽어 판정한다. rev = 보낼 때의 판 · done = 저장된 모습인지 보는 함수
+  //  돌려줌: 'done'(됐음) · 'same'(몇 초 뒤까지 그대로 — 늦게 저장될 수 있어 실패로 확정하지 않는다) · 'moved'(다른 내용으로 바뀜) · '?'(확인하지 못함 — 로그인이 끊겨 안 보이는 경우 포함)
+  function qSettle(id, rev, done){ return settle(() => qLook(id, rev, done)); }
+  // 결과를 모르는 저장을 몇 초에 걸쳐 다시 본다(처음 보낸 저장이 서버에서 아직 처리 중일 수 있다). 됐음·바뀜이 보이면 바로 끝낸다
+  async function settle(look){
+    let f = '?';
+    for (const ms of [0, 1500, 3500]) {
+      if (ms) await new Promise(ok => setTimeout(ok, ms));
+      f = await look();
+      if (f === 'done' || f === 'moved') break;
+    }
+    return f;
+  }
+  async function qLook(id, rev, done){
+    const q = await qRead(sb.from('qna_posts').select('rev,status,answer,answered_by,checked_at,hold,sources').eq('id', id).maybeSingle());
+    if (q.error || !q.data) return '?';
+    return q.data.rev === rev ? 'same' : done(q.data) ? 'done' : 'moved';
+  }
+  // 확인·답변 안 함도 요청을 보내는 동안 그 질문만 잠근다
+  async function qChange(card, id, q){
+    savingIds.add(id); lockCard(card, true);
+    try { return await vWrite(q); }
+    catch (error) { return { error }; }
+    finally { savingIds.delete(id); document.querySelectorAll('.qa[data-id="' + id + '"]').forEach(c => lockCard(c, false)); }
+  }
+  async function qAct(card, act, rows){
+    const id = +card.dataset.id, r = rows.find(x => x.id === id), now = new Date().toISOString();
+    if (!r || savingIds.has(id)) return;
+    let res, declined = '';                  // declined = «답변 안 함»으로 보낸 안내 글(응답이 끊겼을 때 대조)
+    if (act === 'save') {
+      const ans = card.querySelector('textarea').value.trim(); if (ans.length < 2) return alert('답변을 적어 주세요.');
+      // 붙잡아 둔 AI 답변은 이 단추로도 확인 없이 공개하지 않는다.
+      //  · 글을 고치지 않았으면 «확인하고 학생에게 보이기»의 상세 확인(붙잡은 까닭·참고 자료)을 거치게 한다
+      //  · 고쳤으면 붙잡은 까닭과 지금 칸의 글을 보여 주고 확인받는다
+      // 붙어 있던 참고 자료는 카드에서 고른 «남기기/지우기»대로 저장한다 — 고르지 않았으면 저장하지 않고 고르게 한다
+      const srcN = srcOf(r).length, pick = srcN ? srcPickOf(r) : '';
+      if (srcN && !pick && !(r.hold && ans === String(r.answer || '').trim())) return alert('이 답변에 참고 자료 ' + srcN + '개가 붙어 있어요. 답변 칸 아래에서 참고 자료를 «남기기»나 «지우기»로 고른 뒤 다시 저장해 주세요.');
+      const srcWarn = srcN ? '[참고 자료 ' + srcN + '개 — ' + (pick === 'keep' ? '남기기: 답변과 함께 학생에게 보여요. 학생 이름·연락처 같은 내용이 없는지 확인해 주세요' : '지우기: 학생 화면에서도 사라져요(되돌릴 수 없어요)') + ']\n' + srcText(r) : '';
+      if (r.hold) {
+        if (ans === String(r.answer || '').trim() && pick !== 'drop') return alert('붙잡아 둔 AI 답변을 고치지 않았어요. 그대로 보이려면 «✔ 확인하고 학생에게 보이기»를 눌러 붙잡은 까닭과 참고 자료를 확인해 주세요. 고쳐서 보이려면 글을 고친 뒤(참고 자료만 지우려면 참고 자료를 «지우기»로 고른 뒤) 이 단추를 누르세요.');
+        if (!confirm('학생에게 보이기 전에 선생님 확인이 필요해 붙잡아 둔 AI 답변이에요.\n붙잡은 까닭: ' + (r.ai_note || '(기록 없음)') + '\n\n저장하면 지금 칸의 글(' + ans.length + '자)이 선생님 답변으로 바로 학생들에게 보이고, 붙잡아 둔 표시와 까닭은 지워져요(되돌릴 수 없어요). 붙잡은 까닭에 해당하는 내용을 지웠는지 끝까지 읽어 보셨나요?\n\n' + ans.slice(0, 1200) + (ans.length > 1200 ? '\n…(뒤는 칸에서 확인)' : '') + (srcWarn ? '\n\n' + srcWarn : '') + '\n\n이대로 저장해 보일까요?')) return;
+      } else if (pick === 'drop' && !confirm(srcWarn + '\n\n이대로 저장할까요?')) return;
+      // 이전 판의 초안을 새 판에 저장할 때는 선생님이 직접 확인해야 한다. 거절·실패하면 처음 기준을 남긴다
+      if (oldDraft(r) && !confirm('#' + id + ' 질문의 초안을 쓴 뒤 내용이나 반·작성자 정보가 바뀌었어요.\n지금 ' + r.target + '\n\n바뀐 질문과 기존 답변·참고 자료를 다시 확인하셨나요? 지금 칸의 초안을 선생님 답변으로 저장해 학생에게 보일까요?')) return;
+      const base = snap(r);
+      if (!drafts[id]) drafts[id] = { t: card.querySelector('textarea').value, base };
+      const up = sb.from('qna_posts').update({ status: 'answered', answer: ans, answered_at: now, answered_by: 'teacher', checked_at: now, hold: false, held_once: false, ai_note: null, sources: pick === 'keep' ? r.sources : null }).eq('id', id).eq('class_id', r.class_id).eq('rev', base.rev);
+      savingIds.add(id); lockCard(card, true);
+      let fate = '';                          // 응답이 끊겼을 때 다시 읽어 본 결과(qSettle)
+      try {
+        // 이미 확인한 답변은 반 이름이 바뀌어도 질문의 판이 그대로일 수 있다
+        const c = await qRead(sb.from('classes').select('name').eq('id', r.class_id).maybeSingle());
+        if (c.error) return alert('반 이름을 확인하지 못해 저장하지 않았어요. 쓴 답변은 칸에 남아 있어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');
+        if (!c.data || c.data.name !== base.className) {
+          if (!drafts[id]) drafts[id] = { t: ans, base };
+          delete srcPick[id];
+          alert('그 사이 «' + base.className + '» 반의 이름이 바뀌었거나 반이 지워졌어요. 저장하지 않고 초안을 남겨 두었어요. 새 목록에서 반과 답변을 다시 확인해 주세요.');
+          return loadQna();
+        }
+        try { res = await vWrite(up.select('id')); } catch (e) { res = { error: e }; }
+        if (netUnsure(res)) fate = await qSettle(id, base.rev, x => x.status === 'answered' && x.answered_by === 'teacher' && !x.hold && String(x.answer || '').trim() === ans
+          && srcKey(x.sources) === srcKey(pick === 'keep' ? r.sources : null));
+      }
+      finally { savingIds.delete(id); document.querySelectorAll('.qa[data-id="' + id + '"]').forEach(c => lockCard(c, false)); }
+      if (drafts[id] && fate && fate !== 'done') drafts[id].unsure = true;
+      if (fate === '?') return alert('응답을 받지 못했고, 저장됐는지도 확인하지 못했어요. 이 답변이 이미 학생에게 보이고 있을 수도 있어요. 인터넷 연결을 확인한 뒤 «전체»에서 #' + id + ' 질문의 상태를 확인해 주세요. 쓴 답변은 칸에 남아 있어요(화면을 새로 고치면 사라지니 먼저 복사해 두세요).');
+      if (fate === 'same') return alert('응답을 받지 못했어요. 몇 초 동안 다시 읽어 봤지만 저장된 것이 아직 보이지 않아요. 다만 늦게 저장돼 학생에게 보일 수도 있어서 실패했다고 확정할 수 없어요 — 잠시 뒤 «전체»에서 #' + id + ' 질문의 상태를 확인해 주세요. 쓴 답변은 칸에 남아 있어요. 다시 «저장»을 눌러도 돼요(그 사이 저장됐으면 덮어쓰지 않고 알려 드려요).');
+      if (fate === 'done') { alert('응답은 끊겼지만 답변은 저장됐어요. 지금 학생에게 보여요.'); res = { data: [{ id }] }; }
+      else if (fate === 'moved') res = { data: [] };   // 다른 내용으로 바뀌었다 — 아래 «그 사이 바뀜» 안내로
+      if (res.error) return alert('저장하지 못했어요: ' + res.error.message + ' — 쓴 답변은 칸에 남아 있어요.');
+      if (!res.data.length) {
+        if (!drafts[id]) drafts[id] = { t: card.querySelector('textarea').value, base: snap(r) };
+        alert('그 사이 이 질문이 바뀌었거나 지워졌어요(AI 나 다른 창이 답변·참고 자료를 먼저 저장했을 수 있어요). 쓴 답변은 남겨 두었어요 — 반·작성자와 바뀐 내용을 다시 읽고 «저장»을 눌러 초안을 확인해 주세요. 지금 목록에 없으면 «전체»에서 그 질문을 찾으면 칸에 들어 있어요.');
+        return loadQna();
+      }
+      if (drafts[id] && drafts[id].t.trim() === ans) delete drafts[id];
+    } else if (act === 'check') {
+      // 칸의 글을 고쳤으면 «확인»을 막는다 — 확인은 저장된 AI 답변을 그대로 보이는 것이라 고친 글이 반영되지 않는다
+      // (칸을 통째로 지운 것도 «고친 것» — 빈 칸이면 원래 답변이 그대로 보이는데 지운 줄 알고 확인하는 사고를 막는다)
+      const typed = card.querySelector('textarea').value.trim();
+      if (!r.checked_at && srcPickOf(r) === 'drop') return alert('참고 자료를 «지우기»로 골랐어요. «확인»은 저장된 AI 답변과 참고 자료를 그대로 학생에게 보여요. 참고 자료를 지우려면 «선생님 답변으로 저장»을, 그대로 보이려면 «남기기»로 바꾼 뒤 «확인»을 눌러 주세요.');
+      if (!r.checked_at && typed !== String(r.status === 'answered' ? r.answer || '' : '').trim()) {
+        return alert('답변 칸의 글을 고쳤거나 지웠어요. «확인»은 저장된 AI 답변을 그대로 학생에게 보여요. 고친 글을 보이려면 «선생님 답변으로 저장»을, 원래 답변을 보이려면 칸을 새로 고친 뒤 «확인»을 눌러 주세요.');
+      }
+      if (!r.checked_at && r.hold) {
+        // 붙잡은 까닭(ai_note)과 학생에게 함께 보일 참고 자료까지 보여 준다 — 학생 정보가 출처 제목에만 있을 수도 있다
+        const full = String(r.answer || '');
+        const src = Array.isArray(r.sources) && r.sources.length ? r.sources.map(s => '· ' + (s.title || '') + (s.page ? ' ' + s.page : '')).join('\n') : '';
+        if (!confirm('학생에게 보이기 전에 선생님 확인이 필요해 붙잡아 둔 AI 답변이에요.\n붙잡은 까닭: ' + (r.ai_note || '(기록 없음)')
+          + '\n\n확인하면 아래 답변 전체(' + full.length + '자)' + (src ? '와 참고 자료 ' + r.sources.length + '개' : '') + '가 그대로 학생들에게 보여요 — 카드에서 본문과 참고 자료를 끝까지 읽어 보셨나요?\n\n'
+          + full.slice(0, 1200) + (full.length > 1200 ? '\n…(뒤는 카드에서 확인)' : '') + (src ? '\n\n[참고 자료 — 학생에게 보임]\n' + src : '') + '\n\n이대로 보일까요?')) return;
+      }
+      // 내가 읽은 그 판일 때만(그 사이 AI 가 답변을 바꿨거나 다른 창이 확인·취소했으면 다시 읽게).
+      // 확인 취소: 한 번 붙잡혔던 답변이면 다시 학생에게 안 보이게 가린다
+      res = await qChange(card, id, sb.from('qna_posts').update(r.checked_at ? { checked_at: null, hold: !!r.held_once } : { checked_at: now, hold: false })
+        .eq('id', id).eq('rev', r.rev).eq('answered_by', 'ai').select('id'));
+      if (!res.error && !res.data.length) { alert('그 사이 답변이나 확인 상태가 바뀌었어요. 다시 읽고 확인해 주세요.'); return loadQna(); }
+    } else if (act === 'decline') {
+      const why = prompt('학생에게 보일 안내', C.SUBJECT + ' 공부와 관련된 질문에만 답하고 있어요. 수업 일정 같은 내용은 선생님께 직접 말씀해 주세요.');
+      if (why === null) return;
+      declined = why.trim();
+      res = await qChange(card, id, sb.from('qna_posts').update({ status: 'declined', answer: why.trim() || null, answered_at: now, answered_by: 'teacher', checked_at: now, hold: false, held_once: false, ai_note: null, sources: null }).eq('id', id).eq('status', 'open').eq('rev', r.rev).select('id'));
+      if (!res.error && !res.data.length) { alert('그 사이 답변이 달렸어요. 다시 확인해 주세요.'); return loadQna(); }
+    } else if (act === 'del') {
+      if (!confirm('#' + id + ' 질문을 지울까요? 되돌릴 수 없어요.')) return;
+      // 글을 먼저 지우고 사진 파일을 지운다(사진만 사라진 질문이 남지 않게). 파일이 남으면 «반» 탭의 «사진 정리»로
+      // 읽은 판(rev)일 때만 — 그 사이 AI·다른 창이 단 답변까지 함께 지우지 않게
+      savingIds.add(id); lockCard(card, true);
+      try {
+      let d; try { d = await vWrite(sb.from('qna_posts').delete().eq('id', id).eq('rev', r.rev).select('image_paths')); } catch (e) { d = { error: e, net: true }; }
+      if (netUnsure(d)) {
+        const fate = await settle(() => qDelLook(id));
+        if (fate === 'done') d = { data: [{ image_paths: r.image_paths }] };
+        else {
+          qDelWait.set(id, r.image_paths || []);
+          alert('#' + id + ' 질문의 삭제 결과를 확인하지 못했어요. 뒤늦게 지워질 수 있어요. 잠시 뒤 «질의응답» 탭을 다시 눌러 «전체»에서 확인해 주세요. 삭제가 확인되면 사진도 정리해요. 화면을 닫았다면 «반» 탭의 «사진 정리»를 눌러 주세요.');
+          return loadQna();
+        }
+      }
+      if (d.error) return alert('질문을 지우지 못했어요. ' + (d.error.message || d.error));
+      if (!d.data.length) { alert('그 사이 이 질문이 바뀌었거나(답변이 달림 등) 이미 지워졌어요. 다시 읽은 뒤 확인하고 지워 주세요.'); return loadQna(); }
+      const paths = (d.data && d.data[0] && d.data[0].image_paths) || [];
+      qDelWait.delete(id); await qDelPhotos(id, paths);
+      return loadQna();
+      } finally { savingIds.delete(id); document.querySelectorAll('.qa[data-id="' + id + '"]').forEach(c => lockCard(c, false)); }
+    }
+    if (netUnsure(res)) {
+      // 확인·확인 취소·답변 안 함의 응답이 끊겼다 — 다시 읽어 실제 상태를 알린다(이미 공개된 것을 실패로 알리지 않게)
+      //  공개되는 내용(글·참고 자료·안내 글)까지 같아야 «처리됨»이다. 확인하는 몇 초 동안 카드를 잠근다
+      const sameAi = x => x.answered_by === 'ai' && x.status === r.status && x.answer === r.answer && srcKey(x.sources) === srcKey(r.sources);
+      let fate; savingIds.add(id); lockCard(card, true);
+      try { fate = await qSettle(id, r.rev, act === 'decline' ? x => x.status === 'declined' && x.answered_by === 'teacher' && String(x.answer || '').trim() === declined && srcKey(x.sources) === srcKey(null)
+        : r.checked_at ? x => !x.checked_at && !!x.hold === !!r.held_once && sameAi(x) : x => !!x.checked_at && !x.hold && sameAi(x)); }
+      finally { savingIds.delete(id); document.querySelectorAll('.qa[data-id="' + id + '"]').forEach(c => lockCard(c, false)); }
+      alert(fate === 'done' ? '응답은 끊겼지만 처리됐어요. 새로 읽은 목록에서 확인해 주세요.'
+        : fate === 'same' ? '응답을 받지 못했어요. 몇 초 동안 다시 읽어 봤지만 아직 반영된 것이 보이지 않아요. 다만 늦게 반영될 수도 있어서 실패했다고 확정할 수 없어요 — 잠시 뒤 «전체»에서 #' + id + ' 질문의 상태를 다시 확인해 주세요.'
+        : fate === 'moved' ? '응답이 끊긴 사이 이 질문이 다른 내용으로 바뀌었어요. 새로 읽은 목록에서 확인해 주세요.'
+        : '응답을 받지 못했고, 반영됐는지도 확인하지 못했어요. 이 답변이 학생에게 보이는지 아직 알 수 없어요 — 인터넷 연결을 확인한 뒤 «전체»에서 #' + id + ' 질문의 상태를 확인해 주세요.');
+      return fate === '?' ? undefined : loadQna();
+    }
+    if (res && res.error) return alert(res.error.message);
+    loadQna();
+  }
+
+  // =============================== 보강 영상 ===============================
+  // 유튜브 주소만(youtube.com·youtu.be·youtube-nocookie.com), 영상 번호는 정확히 11자(서버 kit 과 같은 규칙)
+  function ytId(s){
+    s = String(s || '').trim();
+    if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+    let u; try { u = new URL(/^[a-z]+:\/\//i.test(s) ? s : 'https://' + s); } catch (e) { return null; }
+    const host = u.hostname.toLowerCase().replace(/^(www|m|music)\./, ''), ok11 = x => (x && /^[A-Za-z0-9_-]{11}$/.test(x) ? x : null);
+    if (host === 'youtu.be') return ok11(u.pathname.split('/')[1]);
+    if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+      const seg = u.pathname.split('/').filter(Boolean);
+      if (seg[0] === 'watch') return ok11(u.searchParams.get('v'));
+      if (['shorts', 'live', 'embed', 'v'].includes(seg[0])) return ok11(seg[1]);
+    }
+    return null;
+  }
+  const untilIso = d => d ? new Date(d + 'T23:59:59+09:00').toISOString() : null;
+  const isoToDate = t => { if (!t) return ''; const d = new Date(new Date(t).getTime() + 9 * 3600e3); return d.toISOString().slice(0, 10); };
+  // 마감이 그날 밤(23:59)이 아니면(AI 로 시각을 정한 경우) 시각도 보여 준다 — 날짜 칸을 바꿔도 그 시각은 그대로 두고, 그날 밤까지로 늦추는 것은 옆 단추로 확인받는다
+  const untilTime = t => { if (!t) return ''; const hm = new Date(new Date(t).getTime() + 9 * 3600e3).toISOString().slice(11, 16); return hm === '23:59' ? '' : ' <b>' + hm + '까지</b> <button class="btn small" data-eod>그날 밤까지로</button>'; };
+  const kstIso = t => new Date(new Date(t).getTime() + 9 * 3600e3).toISOString();
+  const untilText = t => t ? isoToDate(t) + ' ' + kstIso(t).slice(11, 16) : '없음';
+  // 날짜만 바꾼 새 마감: 원래 마감이 있으면 그 한국 시각을 그대로 둔다(없었으면 그날 밤까지)
+  const untilMove = (d, old) => d && old ? new Date(d + 'T' + kstIso(old).slice(11, 23) + '+09:00').toISOString() : untilIso(d);
+  // 영상의 열기·마감이 같은지 / 보여 줄 글
+  const vMs = t => t ? new Date(t).getTime() : 0;
+  const vSame = (a, b) => !!a.is_open === !!b.is_open && vMs(a.open_until) === vMs(b.open_until);
+  const vState = x => '«열기» ' + (x.is_open ? '켜짐' : '꺼짐') + ' · 마감 ' + untilText(x.open_until);
+  // 영상 저장의 응답이 끊겼을 때 다시 읽어 본 결과(settle)를 알리는 글
+  const vFate = f => f === 'done' ? '응답은 끊겼지만 저장됐어요. 새로 읽은 목록에서 확인해 주세요.'
+    : f === 'moved' ? '응답이 끊긴 사이 이 영상이 다른 내용으로 바뀌었어요. 새로 읽은 목록에서 확인해 주세요.'
+    : f === 'same' ? '응답을 받지 못했어요. 몇 초 동안 다시 읽어 봤지만 아직 바뀐 것이 보이지 않아요. 다만 늦게 적용될 수도 있어요 — 잠시 뒤 새로 고쳐 확인해 주세요.'
+    : '응답을 받지 못했고, 적용됐는지도 확인하지 못했어요. 이미 적용돼 학생이 볼 수 있는 상태가 달라졌을 수 있어요 — 인터넷 연결을 확인한 뒤 새로 고쳐 확인해 주세요.';
+  // 한 영상의 권한을 다시 읽는다. 못 읽었거나 관리자 로그인이 끊겼으면 null(로그인이 끊기면 빈 목록으로 보여 «권한 없음»으로 잘못 믿게 된다)
+  async function accRows(vid){
+    try {
+      const rows = await fetchAll((a, b) => sb.from('makeup_access').select('student_id,via_class').eq('video_id', vid).order('student_id').order('via_class', { nullsFirst: true }).range(a, b));
+      const ad = await sb.rpc('is_admin');
+      return ad.error || !ad.data ? null : rows;
+    } catch (e) { return null; }
+  }
+  // 서버의 지금 시각(ms) — 마감·등록 확인은 이 컴퓨터 시계에 기대지 않는다. 확인하지 못하면 null(그때는 마감 여부를 확정하지 않는다)
+  async function serverNow(raw = false){
+    const r = await sb.rpc('kit_now').then(x => x, () => ({ error: true })), t = r.error || !r.data ? NaN : new Date(r.data).getTime();
+    return t > 0 ? (raw ? r.data : t) : null;   // 등록 조회에는 서버가 준 시각의 소수점 아래 자리까지 그대로 쓴다
+  }
+  // 반에서 뺀 학생에게 남아 있는 개인 지정 영상 수를 알린다(개인 지정은 반을 옮겨도 남는다)
+  async function noteIndiv(st){
+    const r = await sb.from('makeup_access').select('video_id', { count: 'exact', head: true }).eq('student_id', st.id).is('via_class', null).then(x => x, () => ({ error: true }));
+    if (r.error || typeof r.count !== 'number') alert('«' + st.name + '» 학생의 반은 바꿨어요. 다만 개인 지정으로 남은 보강 영상이 있는지 확인하지 못했어요 — «보강 영상»의 «볼 학생 정하기»에서 «개인 지정» 표시를 확인해 주세요.');
+    else if (r.count) alert('«' + st.name + '» 학생의 반은 바꿨어요. 개인 지정한 보강 영상 ' + r.count + '개는 반을 옮겨도 그대로 남아요. 빼려면 «보강 영상»의 «볼 학생 정하기»에서 이 학생의 체크를 풀어 주세요.');
+  }
+  // 결과가 불확실한 영상은 같은 제목·영상으로 다시 올리기 전에 먼저 조회한다
+  // 보내기 전에 프로젝트·관리자·영상별로 기록한다. 새로 고쳐도 처음 기준을 이어 쓴다
+  const V_PFX = 'kit_video_req_' + C.SUPABASE_URL.replace(/\/$/, '') + ':' + ctx.session.user.id + ':';
+  $('vAdd').onclick = async () => {
+    const title = $('vTitle').value.trim(), id = ytId($('vUrl').value), m = $('vMsg');
+    if (!title) { m.textContent = '제목을 적어 주세요.'; m.className = 'msg err'; return; }
+    if (!id) { m.textContent = '유튜브 주소가 맞는지 확인해 주세요(영상의 «공유» 주소).'; m.className = 'msg err'; return; }
+    // 덜 적은 날짜는 빈 값으로 읽힌다 — «마감 없음»으로 올리지 않는다
+    if ($('vUntil').validity.badInput || !$('vUntil').checkValidity()) { m.textContent = '마감 날짜가 덜 적혔거나 맞지 않아요. 연·월·일을 모두 적거나, 마감이 없으면 칸을 완전히 비워 주세요.'; m.className = 'msg err'; return; }
+    const until = untilIso($('vUntil').value);              // 칸을 비우기 전에 읽어 둔다(결과 안내에 씀)
+    if ($('vAdd').disabled) return;
+    // 올리는 동안 단추·입력을 잠근다(두 번 눌러 같은 영상이 두 개 생기지 않게)
+    const lock = on => { $('vAdd').disabled = on; ['vTitle', 'vUrl', 'vNote', 'vUntil'].forEach(x => $(x).readOnly = on); };
+    lock(true); m.textContent = '올리는 중…'; m.className = 'msg';
+    const stop = t => { lock(false); m.textContent = t; m.className = 'msg err'; };
+    if (!(navigator.locks && navigator.locks.request)) return stop('이 브라우저에서는 영상 중복 등록을 막기 어려워요. 최신 크롬·엣지·사파리에서 열어 주세요.');
+    // 등록 전체에 같은 제한을 둔다. 잠금 안에서도 각 응답을 이 시간까지만 기다린다
+    const ctrl = new AbortController();
+    let timer;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => { reject(new Error('영상 등록 시간이 초과됐어요.')); ctrl.abort(); }, 60000);
+    });
+    const wait = p => Promise.race([p, timeout]);
+    try {
+      const key = V_PFX + await wait(sha256(JSON.stringify([id, title])));
+      // 다른 탭의 등록이 끝난 뒤 새 등록으로 이어지지 않게, 이미 잠겨 있으면 멈춘다
+      await wait(navigator.locks.request(key, { ifAvailable: true }, held => ctrl.signal.aborted ? undefined : held ? registerVideo(key, id, title, until, m, lock, stop, wait, ctrl.signal) : stop('다른 창에서 같은 영상을 확인하거나 올리고 있어요. 잠시 뒤 «보강 영상» 탭을 다시 눌러 확인해 주세요.')));
+    } catch (e) {
+      stop('영상 등록 결과를 확인하지 못했어요. 입력 내용은 남겨 두었어요. 뒤늦게 올라갈 수 있으니 다시 올리기 전에 «보강 영상» 탭을 다시 눌러 등록 여부를 확인해 주세요.');
+      loadVideos();
+    } finally { clearTimeout(timer); ctrl.abort(); lock(false); }
+  };
+  async function registerVideo(key, id, title, until, m, lock, stop, wait, signal){
+    const note = $('vNote').value.trim() || null;
+    const detail = (n, t) => sha256(JSON.stringify([id, title, n || null, t ? new Date(t).toISOString() : null]));
+    const storeErr = '이 브라우저에 영상 등록 기록을 남기거나 확인할 수 없어 올리지 않았어요. 저장 공간과 사이트 데이터 저장 설정을 확인해 주세요.';
+    let raw, since, before, h, prev, rest = [];
+    try {
+      h = await wait(detail(note, until));   // 영상 번호·제목·메모·마감은 해시로만 남긴다
+      raw = localStorage.getItem(key);
+      if (raw !== null) {
+        const saved = JSON.parse(raw), all = Array.isArray(saved) ? saved : [saved];   // 옛 기록은 한 건이고 h 가 없다
+        // 성공한 요청 번호와 영상 번호도 7일간 남긴다. 서버 시각을 모르면 만료로 보지 않는다
+        const now = all.some(x => x.vid != null) ? await wait(serverNow()) : null;
+        const live = all.filter(x => x.vid == null || now === null || !x.at || now - x.at < 7 * 864e5);
+        prev = live.find(x => x.h === h) || live.find(x => x.vid == null);
+        if (prev) ({ since, before } = prev);
+        rest = live.filter(x => x !== prev);
+      }
+    } catch (e) { if (signal.aborted) throw e; return stop(storeErr); }
+    let retry = !!prev;
+    // 다른 탭에서 같은 등록을 이미 마쳤으면 새 요청 번호를 만들기 전에 확인받는다
+    if (prev && prev.vid != null) {
+      if (!confirm('같은 제목·주소·메모·마감으로 이미 올린 기록이 있어요(#' + prev.vid + ').\n\n앞 등록을 다시 시도하신 거라면 [취소]를 눌러 주세요. 별개의 영상으로 한 번 더 올리려면 [확인]을 눌러 주세요.')) {
+        openWho = prev.vid; loadVideos(); return stop('다시 올리지 않았어요. 입력 내용은 남겨 두었어요. 아래 목록에서 #' + prev.vid + ' 영상을 확인해 주세요.');
+      }
+      rest.push(prev); retry = false;
+    }
+    const finish = video => {
+      try {
+        if (localStorage.getItem(key) !== raw) return false;
+        if (video) rest = [{ r: prev.r, h: prev.h || h, vid: video.id, at: Date.parse(video.created_at) }, ...rest];
+        const next = rest.length ? JSON.stringify(rest) : null;
+        if (next === null) localStorage.removeItem(key); else localStorage.setItem(key, next);
+        if (localStorage.getItem(key) !== next) return false;
+        raw = next;
+        return true;
+      } catch (e) { return false; }
+    };
+    const matches = async since => {
+      const rows = await fetchAll((a, b) => {
+        let q = sb.from('makeup_videos').select('id,note,open_until,created_at').eq('youtube_id', id).eq('title', title);
+        if (since) q = q.gte('created_at', since);
+        return q.order('id', { ascending: false }).range(a, b).abortSignal(signal);
+      });
+      const ad = await sb.rpc('is_admin').abortSignal(signal);
+      if (ad.error || ad.data !== true) throw new Error(ADMIN_ERR);
+      return rows;
+    };
+    // 서버 시각이 없으면 보내기 전에 이미 있던 영상 번호를 모두 뺀다. 두 기준이 다 없으면 성공으로 보지 않는다
+    const findVideo = async () => {
+      const timed = typeof since === 'string' && Date.parse(since) > 0;
+      if (!timed && !Array.isArray(before)) return { error: true };
+      let chk;
+      await wait(settle(async () => {
+        if (signal.aborted) return 'moved';
+        try {
+          const data = timed ? await matches(since) : (await matches(null)).filter(x => !before.includes(x.id));
+          const exact = [], wanted = retry && prev.h || h;
+          for (const x of data) if (await detail(x.note, x.open_until) === wanted) exact.push(x);
+          chk = { data: exact, candidate: data[0] }; return exact.length ? 'done' : 'same';
+        } catch (e) { chk = { error: true }; return '?'; }
+      }));
+      return chk;
+    };
+    if (retry) {
+      m.textContent = '앞서 올린 영상이 있는지 확인하고 있어요…';
+      const chk = await findVideo();
+      if (chk.error) { loadVideos(); return stop('앞 등록 결과를 확인하지 못해 다시 올리지 않았어요. 인터넷 연결을 확인하고 «보강 영상» 탭을 다시 눌러 주세요.'); }
+      const found = chk.data[0] || chk.candidate;
+      // 앞 요청과 정확히 맞는 영상이 하나면 그 요청의 해시·번호로 먼저 성공을 기록한다(별개 등록을 취소해도 남는다)
+      const landed = !!prev.h && chk.data.length === 1;
+      if (landed && !finish(chk.data[0])) return stop(storeErr);
+      if (found || prev.h !== h) {
+        const why = !prev.h ? '예전 등록 기록에는 메모·마감 정보가 없어요.' : prev.h !== h ? '이번 메모나 마감이 앞 등록 때와 달라요.' : '앞서 같은 내용으로 등록을 요청했어요.';
+        const seen = found ? '같은 제목과 주소의 영상이 있어요.\n#' + found.id + ' · 등록 ' + isoToDate(found.created_at) + ' · 마감 ' + untilText(found.open_until) + '\n메모 «' + (found.note || '없음') + '»' : '앞 영상이 아직 목록에 없어요. 뒤늦게 올라오면 영상이 두 개 생길 수 있어요.';
+        if (!confirm(why + '\n' + seen + '\n\n이번 등록 · 마감 ' + untilText(until) + '\n메모 «' + (note || '없음') + '»\n\n별개의 영상으로 새로 올리려면 [확인], 올리지 않고 입력 내용을 남기려면 [취소]를 눌러 주세요.')) {
+          if (found) openWho = found.id;
+          loadVideos(); return stop('새로 올리지 않았어요. 입력 내용은 남겨 두었어요.' + (found ? ' 아래 목록에서 #' + found.id + ' 영상을 확인해 주세요.' : ' 잠시 뒤 목록을 다시 확인해 주세요.'));
+        }
+        // 일치 여부를 확정하지 못한 앞 요청도 새 요청과 따로 남긴다
+        if (!landed) rest.push(prev);
+        retry = false; before = undefined;
+      } else if (!confirm('아직 같은 영상이 목록에 없어요. 앞 등록이 뒤늦게 끝나면 영상이 두 개 생길 수 있어요. 잠시 기다린 뒤 목록을 다시 확인하셨나요? 그래도 다시 올릴까요?')) { lock(false); m.textContent = '다시 올리지 않았어요. 잠시 뒤 «보강 영상» 탭을 다시 눌러 확인해 주세요.'; return; }
+    }
+    if (!retry) {
+      since = await wait(serverNow(true));
+      if (!since) {
+        try { before = (await wait(matches(null))).map(x => x.id); }
+        catch (e) { if (signal.aborted) throw e; return stop('서버 시각과 기존 영상 목록을 확인하지 못해 올리지 않았어요. 인터넷 연결을 확인하고 다시 눌러 주세요.'); }
+      }
+    }
+    // 응답을 기다리다 새로 고쳐도 남도록 먼저 적는다. 재시도 때는 앞 요청의 기준을 덮지 않는다
+    try {
+      if (localStorage.getItem(key) !== raw) return stop('다른 창에서 이 영상의 등록 기록이 바뀌었어요. 다시 올리지 않았어요 — «보강 영상» 탭을 다시 눌러 확인해 주세요.');
+      if (!retry || !prev.r) {
+        prev = { since, before, h, r: randomName() };
+        raw = JSON.stringify([prev, ...rest]);
+        localStorage.setItem(key, raw);
+        if (localStorage.getItem(key) !== raw) return stop(storeErr);
+      }
+    } catch (e) { return stop(storeErr); }
+    let r; try { r = await wait(within(sb.from('makeup_videos').insert({ title, youtube_id: id, note, open_until: until, is_open: true }).select('id,created_at').abortSignal(signal).single(), 30000)); } catch (e) { if (signal.aborted) throw e; r = { error: e }; }
+    if (r.error) {
+      // 응답만 끊겼을 수 있다 — 처음 보내기 전의 기준으로 다시 확인한다
+      if (!netUnsure(r)) { if (!retry) finish(); lock(false); m.textContent = '영상을 올리지 못했어요. ' + (r.error.message || r.error); m.className = 'msg err'; return; }
+      const chk = await findVideo();
+      lock(false);
+      if (!chk.error && chk.data && chk.data.length === 1) { finish(chk.data[0]); m.textContent = '연결이 끊겼지만 영상은 올라갔어요(#' + chk.data[0].id + '). 다시 올리지 말고 아래에서 마감 날짜를 확인하고 볼 학생을 골라 주세요.'; m.className = 'msg ok'; ['vTitle', 'vUrl', 'vNote', 'vUntil'].forEach(x => $(x).value = ''); openWho = chk.data[0].id; loadVideos(); return; }   // 올라간 것이 확인됐으면 정상 성공처럼 칸을 비운다(다시 눌러 두 번 올라가지 않게)
+      m.textContent = '응답이 끊겨 영상 등록 결과를 확인하지 못했어요. 뒤늦게 올라갈 수 있으니 지금 다시 올리지 마세요. 잠시 뒤 «보강 영상» 탭을 다시 눌러 제목과 주소를 확인해 주세요.'; m.className = 'msg err'; loadVideos(); return;
+    }
+    finish(r.data);
+    const t1 = until ? await wait(within(serverNow(), 5000).catch(() => null)) : null, late = !!until && t1 !== null && new Date(until).getTime() <= t1;
+    lock(false);
+    ['vTitle', 'vUrl', 'vNote', 'vUntil'].forEach(x => $(x).value = '');
+    m.textContent = late ? '올렸지만 마감 날짜가 이미 지나 학생에게는 닫혀 있어요. 아래에서 마감을 고쳐 주세요.' : until && t1 === null ? '올렸어요. 다만 서버 시각을 확인하지 못해 마감이 이미 지났는지는 몰라요 — 아래에서 마감 날짜를 확인하고 볼 학생을 골라 주세요.' : '올렸어요' + (until ? '' : '(마감 없음)') + '. 아래에서 볼 학생을 골라 주세요.';
+    m.className = late ? 'msg err' : 'msg ok';
+    openWho = r.data.id; loadVideos();
+  }
+  let openWho = null, vidSeq = 0;   // (vidLast 는 아래 loadVideos 곁에)
+  // 저장 중인 영상 — 목록을 다시 그려도(다른 영상 저장·«학생 지정» 열고 닫기) 그 영상의 입력은 저장과 명단 재조회가 끝날 때까지 잠근다.
+  //  열기·마감·학생·반 권한 저장을 영상마다 하나씩만(빠르게 바꿔 요청 순서가 뒤바뀌지 않게)
+  const V_CHANGED = '그 사이 영상이나 볼 학생 지정이 바뀌었어요 — 새 목록에서 다시 확인해 주세요.';
+  const vBusy = new Set(), vUnsure = new Set();
+  // 영상 변경·질문 저장과 삭제에 함께 쓴다. 결과 확인 조회에는 따로 시간 제한을 둔다
+  function vWrite(q){
+    const ctrl = new AbortController();
+    return within(q.abortSignal(ctrl.signal), 45000, ctrl);
+  }
+  function vRetry(box, note){
+    if (!box) return;
+    box.innerHTML = '<div class="credwarn" role="alert">' + esc(note) + ' 잠시 뒤 인터넷 연결을 확인하고 <button class="btn small">목록 다시 읽기</button>를 눌러 주세요.</div>';
+    const b = box.querySelector('button');
+    b.onclick = () => { b.disabled = true; loadVideos(); };
+  }
+  const vLoadErr = e => (e.message || e) === ADMIN_ERR ? $('vList').innerHTML = errBox(ADMIN_ERR) : vRetry($('vList'), '영상 목록을 다시 읽지 못했어요. 방금 바꾼 내용이 반영됐는지 확인할 수 없어요. ' + (e.message || String(e)));
+  const vInputs = row => row.querySelectorAll('[data-sid],[data-allc],[data-open],[data-until],[data-eod],[data-vdel]');
+  function lockVideoRow(row, on){
+    if (!row) return;
+    row.classList.toggle('vwait', on);
+    vInputs(row).forEach(b => b.disabled = on);
+  }
+  async function vLock(vid, job){
+    if (vBusy.has(vid)) return;
+    vBusy.add(vid);
+    const row0 = $('vList').querySelector('.vrow[data-v="' + vid + '"]'); lockVideoRow(row0, true);
+    try { await job(); }
+    catch (e) { vUnsure.add(vid); }
+    finally {
+      // 명단 재조회 — 그 사이 다른 조회가 시작됐으면(다른 영상 저장·«학생 지정» 열기) 그 마지막 조회가 화면에 반영될 때까지 기다린 뒤 푼다
+      try {
+        const end = performance.now() + 25000;
+        let p = loadVideos();
+        for (;;) {
+          await within(p, Math.max(1, end - performance.now()));
+          if (vidLast === p) break;
+          p = vidLast;
+        }
+      } catch (e) { vidSeq++; vLoadErr(e); }
+      finally {
+        vBusy.delete(vid);
+        const row = $('vList').querySelector('.vrow[data-v="' + vid + '"]'); lockVideoRow(row, false);
+        if (vUnsure.delete(vid) && row) vRetry(row, '#' + vid + ' 영상의 변경 결과를 확인하지 못했어요. 뒤늦게 반영될 수 있어요.');
+      }
+    }
+  }
+  // 마지막으로 시작한 영상 목록 조회(잠금을 풀기 전에 이것까지 기다린다)
+  let vidLast = null;
+  function loadVideos(){
+    // 목록 전체와 판 번호가 달라져 다시 읽는 시간까지 제한한다. 늦게 온 결과는 화면에 넣지 않는다
+    const p = within(loadVideos1(), 20000).catch(e => {
+      if (vidLast !== p) return;
+      vidSeq++; vLoadErr(e);
+    });
+    vidLast = p; return p;
+  }
+  async function loadVideos1(left = 2){
+    let vids, acc0, wat, now;   // now = 서버의 지금 시각(확인하지 못했으면 null)
+    const my = ++vidSeq;
+    try {
+      // 학생 명단도 함께 새로(열어 둔 사이 AI 가 휴원·등록한 학생을 인원에 반영)
+      // 지정 목록을 나눠 읽는 사이 다른 영상의 줄이 빠져도 위치가 밀린다. 앞뒤의 모든 영상 번호·판을 대조한다
+      vids = await fetchAll((a, b) => sb.from('makeup_videos').select('id,rev,title,youtube_id,note,is_open,open_until,created_at').order('created_at', { ascending: false }).order('id').range(a, b));
+      if (my !== vidSeq) return;
+      [acc0, wat, now] = await Promise.all([
+        loadCore().then(() => null),
+        fetchAll((a, b) => sb.from('makeup_access').select('video_id,student_id,via_class').order('video_id').order('student_id').order('via_class', { nullsFirst: true }).range(a, b)),
+        fetchAll((a, b) => sb.from('makeup_watch').select('video_id,student_id,watched_pct,view_count,last_viewed_at').order('video_id').order('student_id').range(a, b)),
+        serverNow(),
+      ]).then(x => x.slice(1));
+      if (my !== vidSeq) return;
+      const after = await adminRead(fetchAll((a, b) => sb.from('makeup_videos').select('id,rev').order('created_at', { ascending: false }).order('id').range(a, b)));
+      if (my !== vidSeq) return;
+      if (after.length !== vids.length || new Set(vids.map(v => v.id)).size !== vids.length || vids.some((v, i) => !Number.isInteger(v.rev) || v.id !== after[i].id || v.rev !== after[i].rev)) {
+        if (left) return loadVideos1(left - 1);
+        throw new Error(V_CHANGED);
+      }
+    } catch (e) { if (my === vidSeq) vLoadErr(e); return; }
+    if (my !== vidSeq) return;                               // 늦게 도착한 옛 결과는 버린다
+    // 권한(makeup_access)에 시청 기록(makeup_watch, 참고용)을 붙인다
+    const watchKey = x => x.video_id + '|' + x.student_id;
+    const watch = new Map(wat.map(x => [watchKey(x), x])), access = new Map();
+    // 영상마다 학생별로 권한 출처를 모은다. 같은 학생의 시청 기록은 한 번만 찾는다
+    for (const x of acc0) {
+      if (!access.has(x.video_id)) access.set(x.video_id, new Map());
+      const byStudent = access.get(x.video_id);
+      if (!byStudent.has(x.student_id)) byStudent.set(x.student_id, { ...watch.get(watchKey(x)), via: new Set() });
+      byStudent.get(x.student_id).via.add(x.via_class || null);
+    }
+    if (coreErr) return vLoadErr(coreErr);
+    if (!vids.length) { $('vList').innerHTML = '<div class="empty">올린 보강 영상이 없어요.</div>'; return; }
+    const act = students.filter(s => s.active && !s.deleting_at), resting = students.filter(s => !s.active && !s.deleting_at);
+    const classStudents = new Map(), noClass = [];
+    for (const s of act) {
+      const ids = classesOf(s.id);
+      if (!ids.length) noClass.push(s);
+      for (const id of ids) {
+        if (!classStudents.has(id)) classStudents.set(id, []);
+        classStudents.get(id).push(s);
+      }
+    }
+    $('vList').innerHTML = vids.map(v => {
+      // 권한은 출처마다 한 줄(개인 = via_class 없음 · 반마다 한 줄). 체크 칸은 출처별로, 시청 기록은 학생 하나로
+      const expanded = openWho === v.id, byStudent = access.get(v.id) || new Map();
+      const anyX = sid => byStudent.get(sid);
+      const viaCls = (sid, cid) => !!anyX(sid)?.via.has(cid);
+      const indiv = sid => viaCls(sid, null);
+      // 권한 출처를 모두 표시(개인 지정과 반 권한이 함께 있으면 둘 다)
+      const srcTags = sid => (indiv(sid) ? '<span class="pct">개인 지정</span>' : '') + [...(anyX(sid)?.via || [])].filter(Boolean).map(cid => '<span class="pct">«' + esc(cname(cid)) + '» 전체로 지정</span>').join('');
+      const canSee = act.filter(s => !s.pw_pending && !s.must_change_pw && anyX(s.id));   // 첫 비밀번호를 바꾸기 전 학생은 아직 못 본다
+      const tUnk = !!v.open_until && now === null;             // 서버 시각을 몰라 마감이 지났는지 확정하지 않는다
+      const expired = !!v.open_until && !tUnk && new Date(v.open_until).getTime() <= now;
+      const state = !v.is_open ? '<span class="tag">닫힘</span>' : tUnk ? '<span class="tag warn">마감이 지났는지 확인 못 함</span>' : expired ? '<span class="tag warn">마감 지나 닫힘</span>' : '<span class="tag ok">열림</span>';
+      // 재생했는지는 횟수(view_count)로 본다 — 늦게 보내진 재생 기록은 횟수만 늘고 마지막 재생 시각이 비어 있을 수 있다
+      const pctTag = x => '<span class="pct">' + (x.watched_pct >= 90 ? '다 봄(참고)' : x.watched_pct ? x.watched_pct + '%' : (x.view_count > 0 ? '0%' : '안 봄')) + (x.view_count > 0 && !x.last_viewed_at ? ' · 마지막 재생 시각 모름' : '') + '</span>';
+      // 학생 칸 체크 = 개인 권한(반을 옮겨도 남음). 옆에 권한 출처를 모두 표시. data-login·data-name = 이 행을 그릴 때 본 아이디·이름(저장할 때 서버가 지금 것과 대조)
+      const stuBox = s => { const x = anyX(s.id); return '<label><input type="checkbox" data-sid="' + esc(s.id) + '" data-login="' + esc(s.login_id) + '" data-name="' + esc(s.name) + '"' + (indiv(s.id) ? ' checked' : '') + '>' + nameTag(s)
+        + srcTags(s.id) + (s.pw_pending ? '<span class="pct">로그인 정보 아직 안 줌</span>' : s.must_change_pw ? '<span class="pct">첫 비밀번호 바꾸기 전(아직 못 봄)</span>' : '') + (x ? pctTag(x) : '') + '</label>'; };
+      // 쉬는 학생에게 남은 권한(개인·반) — 복귀시키면 바로 다시 열리므로 따로 세어 보여 준다
+      const restAny = resting.filter(s => anyX(s.id));
+      // 접힌 영상은 인원만 세고, 학생 선택 칸은 펼친 영상만 그린다
+      const byClass = !expanded ? '' : classes.map(c => {
+        const ss = classStudents.get(c.id) || [], rv = restAny.filter(s => viaCls(s.id, c.id));   // rv = 이 반으로 받은 권한이 남은 쉬는 학생
+        if (!ss.length && !rv.length) return '';             // 다니는 학생이 없어도 남은 권한이 있으면 거둘 수 있게 보여 준다
+        // 반 전체: 켜짐 = 반 학생 모두 이 반 권한이 있음 · 일부 = 이 반 학생 중 누군가 볼 수 있음(어디서 받았든) · 꺼짐
+        const allOn = ss.length > 0 && ss.every(s => viaCls(s.id, c.id)), some = ss.some(s => anyX(s.id));
+        const stt = allOn ? 'on' : some || rv.length ? 'part' : 'off';   // 쉬는 학생에게만 남았어도 «꺼짐»으로 보이지 않게
+        return '<div class="cls"><div class="cls-h"><label class="switch"><input type="checkbox" data-allc="' + esc(c.id) + '" data-cn="' + esc(c.name) + '" data-st="' + stt + '"' + (allOn ? ' checked' : '') + '>' + esc(c.name) + ' 전체' + (stt === 'part' ? ' <span class="pct">' + (some ? '일부만 볼 수 있음' : '쉬는 학생에게만 권한이 남음') + '</span>' : '') + '</label></div><div class="checks">'
+          + ss.map(stuBox).join('') + '</div>'
+          + (rv.length ? '<p class="sub" style="margin-top:6px"><b>쉬는 학생에게 남은 이 반 권한 ' + rv.length + '명</b>: ' + rv.map(nameTag).join(', ') + ' — 지금은 볼 수 없지만 «다니는 중»으로 되돌리면 이 영상이 다시 열려요. 거두려면 위 «전체» 스위치를 눌러 꺼 주세요(다니는 학생의 권한도 함께 빠져요). 그 학생 것만 빼려면 «학생» 탭에서 그 학생을 이 반에서 빼 주세요(이 반으로 받은 다른 영상 권한도 함께 사라져요).</p>' : '') + '</div>';
+      }).join('');
+      const extra = expanded && noClass.length ? '<div class="cls"><div class="cls-h">반 없는 학생</div><div class="checks">' + noClass.map(stuBox).join('') + '</div></div>' : '';
+      // 쉬는 학생에게 남은 개인 권한 — 복귀시키면 바로 다시 열리므로 따로 보여 주고 여기서 뺄 수 있게 한다
+      const rest = expanded ? restAny.filter(s => indiv(s.id)) : [];
+      const restBox = rest.length ? '<div class="cls"><div class="cls-h">쉬는 학생 — 개인 권한이 남아 있음</div><p class="sub" style="margin-bottom:6px">지금은 볼 수 없지만 «다니는 중»으로 되돌리면(다른 반으로 와도) 이 영상이 다시 열려요. 빼려면 체크를 풀어 주세요.</p><div class="checks">' + rest.map(stuBox).join('') + '</div></div>' : '';
+      return '<div class="vrow" data-v="' + v.id + '"><div class="vt"><label class="switch"><input type="checkbox" data-open' + (v.is_open ? ' checked' : '') + '>열기</label><b>' + esc(v.title) + '</b><span class="sub">#' + esc(v.id) + ' · 등록 ' + esc(isoToDate(v.created_at)) + '</span>' + state + '</div>'
+        + '<div class="vmeta">' + (!v.is_open || expired ? '지금 볼 수 있는 학생 0명(닫힘 — 열면 ' + canSee.length + '명)' : '볼 수 있는 학생 ' + canSee.length + '명' + (tUnk ? '(마감이 지났으면 0명 — 서버 시각을 확인하지 못했어요. 새로 고침해 주세요)' : '')) + ' · 다 봄(참고) ' + canSee.filter(s => anyX(s.id).watched_pct >= 90).length + '명' + (restAny.length ? ' · <b>쉬는 학생에게 남은 권한(개인·반) ' + restAny.length + '명</b>' : '') + ' · 마감 <input class="in" type="date" style="width:auto;padding:4px 8px;font-size:14px" data-until min="2020-01-01" max="2099-12-31" value="' + isoToDate(v.open_until) + '">' + untilTime(v.open_until)
+        + (v.note ? ' · ' + esc(v.note) : '') + ' · <a href="https://youtu.be/' + esc(v.youtube_id) + '" target="_blank" rel="noopener">유튜브에서 보기</a>'
+        + '<span style="flex:1"></span><button class="btn small" data-who>' + (openWho === v.id ? '학생 지정 닫기' : '볼 학생 정하기') + '</button><button class="btn small danger" data-vdel>지우기</button></div>'
+        + (expanded ? '<div class="who-box on">' + (byClass + extra + restBox || '<span class="sub">학생이 없어요.</span>') + '</div>' : '') + '</div>'; 
+    }).join('');
+    $('vList').querySelectorAll('.vrow').forEach((row, i) => {
+      const vid = +row.dataset.v, v0 = vids[i];   // v0 = 이 행을 그릴 때 읽은 영상(저장 조건에 쓴다)
+      if (vBusy.has(vid)) lockVideoRow(row, true);
+      const vCheck = async look => {
+        const f = await settle(() => within(look(), 6000).catch(() => '?'));
+        if (f === '?' || f === 'same') vUnsure.add(vid);
+        return f;
+      };
+      // 저장한 뒤 서버에서 다시 읽은 상태를 그린다(마지막으로 확인된 열기·마감이 화면에 보이게)
+      const save = patch => vLock(vid, async () => {
+        // 화면에서 본 열기·마감 그대로일 때만 저장한다(그 사이 AI·다른 창이 닫은 영상을 옛 화면으로 다시 열지 않게)
+        let r;
+        try {
+          const q = sb.from('makeup_videos').update(patch).eq('id', vid).eq('rev', v0.rev).eq('is_open', v0.is_open);
+          r = await vWrite((v0.open_until ? q.eq('open_until', v0.open_until) : q.is('open_until', null)).select('id,rev,is_open,open_until'));
+        } catch (e) { r = { error: e }; }
+        if (!r.error && r.data.length) { Object.assign(v0, r.data[0]); return; }
+        const read = () => sb.from('makeup_videos').select('rev,is_open,open_until').eq('id', vid).maybeSingle().then(x => x, () => ({ error: true }));
+        if (netUnsure(r)) {                                    // 응답만 끊겼을 수 있다 — 다시 읽어 실제 상태를 알린다
+          let cur = null;
+          const f = await vCheck(async () => {
+            const c = await read(); cur = c.error ? null : c.data;
+            return !cur ? '?' : cur.rev === v0.rev ? 'same' : vSame(cur, { ...v0, ...patch }) ? 'done' : 'moved';
+          });
+          return alert(vFate(f) + (f !== '?' && cur ? ' (지금 상태: ' + vState(cur) + ')' : ''));
+        }
+        if (r.error) return alert('저장하지 못했어요: ' + (r.error.message || r.error) + ' — 새로 읽은 목록으로 확인해 주세요.');
+        alert(V_CHANGED);   // vLock 이 새 목록을 읽은 뒤 잠금을 푼다
+      });
+      row.querySelector('[data-open]').onchange = e => save({ is_open: e.target.checked });
+      // 마감: 월·일만 지운 덜 적힌 날짜도 값은 빈 글로 읽힌다 — «마감 없음»으로 저장하지 않고, 칸을 벗어날 때 원래 날짜로 되돌린다.
+      //  기존 마감을 정말 없앨 때는 따로 확인받는다
+      const du = row.querySelector('[data-until]');
+      const duBad = () => du.validity.badInput || (du.value !== du.defaultValue && !du.checkValidity());
+      const duSave = () => {
+        if (duBad() || du.value === du.defaultValue || vBusy.has(vid)) return;
+        if (!du.value && !confirm('이 영상의 마감(' + du.defaultValue + ')을 없앨까요? «열기»가 켜져 있으면 마감이 지나 닫힌 영상도 다시 열리고, 직접 끌 때까지 계속 볼 수 있어요.')) { du.value = du.defaultValue; return; }
+        save({ open_until: untilMove(du.value, v0.open_until) });   // 날짜만 바꾼다(AI 로 정한 시각은 그대로)
+      };
+      du.onchange = duSave;
+      // 시각이 정해진 마감을 그날 밤까지로 늦추기 — 바뀌기 전후를 보여 주고 확인받는다
+      const eod = row.querySelector('[data-eod]');
+      if (eod) eod.onclick = () => {
+        if (vBusy.has(vid)) return;
+        const to = untilIso(isoToDate(v0.open_until));
+        if (confirm('마감을 그날 밤까지로 늦출까요? (' + untilText(v0.open_until) + ' → ' + untilText(to) + ') «열기»가 켜져 있으면 새 마감까지 학생이 볼 수 있어요.')) save({ open_until: to });
+      };
+      du.onblur = () => setTimeout(() => {
+        if (!du.isConnected || document.activeElement === du || vBusy.has(vid)) return;
+        if (!duBad()) return duSave();
+        du.value = du.defaultValue;
+        alert('마감 날짜가 덜 적혔거나 맞지 않아 저장하지 않았어요(원래 마감 그대로예요). 연·월·일을 모두 적어 주세요.');
+      }, 0);
+      row.querySelector('[data-who]').onclick = e => {
+        if (openWho !== vid) { openWho = vid; return loadVideos(); }
+        openWho = null;
+        row.querySelector('.who-box')?.remove();
+        e.currentTarget.textContent = '볼 학생 정하기';
+      };
+      row.querySelector('[data-vdel]').onclick = () => {
+        if (vBusy.has(vid) || !confirm('«' + v0.title + '» 영상을 지울까요?\n' + vState(v0) + '\n학생 지정과 시청 기록도 함께 지워져요. 유튜브 영상은 그대로 남아요.')) return;
+        return vLock(vid, async () => {
+          // 학생·반 지정이 바뀌어도 판 번호가 오른다. 서버가 영상 행을 잠근 채 대조하고 지운다
+          let r;
+          try { r = await vWrite(sb.rpc('kit_video_delete', { p_id: vid, p_rev: v0.rev })); }
+          catch (e) { r = { error: e }; }
+          if (netUnsure(r) || (!r.error && !['ok', 'changed', 'gone'].includes(r.data))) { vUnsure.add(vid); return alert('영상 삭제 결과를 확인하지 못했어요. 뒤늦게 지워질 수 있어요. 잠시 뒤 목록을 다시 읽어 확인해 주세요.'); }
+          if (r.error) return alert('영상을 지우지 못했어요. ' + (r.error.message || r.error));
+          if (r.data === 'changed') return alert(V_CHANGED);
+          if (r.data === 'gone') { if (openWho === vid) openWho = null; return alert('이미 지워졌어요.'); }
+          if (openWho === vid) openWho = null;
+        });
+      };
+      // 학생 하나하나 체크 = 개인 권한(반을 옮겨도 남음). 체크를 풀면 개인 권한만 빠진다(반 권한은 «반 전체»로). 시청 기록은 남는다
+      //  저장하는 동안 이 영상의 학생 체크를 모두 잠근다(빠르게 여러 번 눌러 요청 순서가 뒤바뀌어 마지막 선택과 저장 결과가 달라지지 않게)
+      row.querySelectorAll('[data-sid]').forEach(cb => cb.onchange = () => vLock(vid, async () => {
+        let r;
+        try {
+          // 화면에서 본 아이디와 이름을 함께 보낸다 — 서버가 저장 거래 안에서 둘 다 지금과 같을 때만 처리한다
+          r = await vWrite(sb.rpc('kit_grant_student', { p_video: vid, p_student: cb.dataset.sid, p_login: cb.dataset.login,
+                         p_on: cb.checked, p_name: cb.dataset.name, p_rev: v0.rev }));
+        } catch (e) { r = { error: e }; }
+        if (r.error && /video_changed/.test(r.error.message || String(r.error))) return alert(V_CHANGED);
+        if (netUnsure(r)) return alert(vFate(await vCheck(async () => {   // 응답만 끊겼을 수 있다 — 이 학생의 개인 권한을 다시 읽는다
+          const a = await accRows(vid);
+          return !a ? '?' : a.some(x => x.student_id === cb.dataset.sid && !x.via_class) === cb.checked ? 'done' : 'same';
+        })));
+        if (r.error) { const em = r.error.message || String(r.error); alert(/student_changed/.test(em) ? '이 학생의 이름이나 아이디가 그 사이 바뀌었어요(화면에서 본 학생 «' + cb.dataset.name + '», 아이디 «' + cb.dataset.login + '»). 저장하지 않았어요 — 새로 읽은 목록에서 어느 학생인지 확인한 뒤 다시 체크해 주세요.' : /student_gone/.test(em) ? '이 학생이 그 사이 지워졌어요. 새로 읽은 목록으로 확인해 주세요.' : /video_gone/.test(em) ? '이 영상이 그 사이 지워졌어요. 새로 읽은 목록으로 확인해 주세요.' : '저장하지 못했어요(새로 읽은 목록으로 확인해 주세요): ' + em); }
+      }));
+      // «반 전체» 켜기 = 그 반을 통한 권한(학생이 반에서 빠지거나 반을 지우면 함께 사라짐) — 서버가 «지금» 그 반 학생으로 준다.
+      // «반 전체» 끄기(켜짐·일부 둘 다) = 지금 그 반 학생 모두의 이 영상 권한을 뺀다(개인으로 준 권한·다른 반 권한까지 — AI 의 «반 빼기»와 같음)
+      row.querySelectorAll('[data-allc]').forEach(cb => {
+        if (cb.dataset.st === 'part') cb.indeterminate = true;
+        cb.onclick = async e => {
+          const cid = cb.dataset.allc, st = cb.dataset.st, cn = cb.dataset.cn;   // 이 행을 그릴 때 본 반 이름 — 서버가 반을 잠근 채 지금 이름과 같을 때만 처리한다
+          let r;
+          if (st !== 'off' && !confirm('«' + cn + '» 학생 모두 이 영상을 못 보게 할까요? 개인으로 준 권한·다른 반으로 받은 권한·쉬는 학생에게 남은 이 반 권한도 함께 빠져요(시청 기록은 남아요).')) { e.preventDefault(); return; }
+          if (vBusy.has(vid)) { e.preventDefault(); return; }
+          await vLock(vid, async () => {                       // 저장과 명단 재조회가 끝날 때까지 이 영상의 입력을 잠근다
+            try { r = await vWrite(sb.rpc(st === 'off' ? 'kit_grant_class' : 'kit_revoke_class', { p_video: vid, p_class: cid, p_name: cn, p_rev: v0.rev })); }
+            catch (x) { r = { error: x }; }
+            if (r.error && /video_changed/.test(r.error.message || String(r.error))) return alert(V_CHANGED);
+            if (netUnsure(r)) {                                // 응답만 끊겼을 수 있다 — 이 반의 권한을 다시 읽는다
+              // 화면을 그릴 때의 명단이 아니라 지금 명단(반 소속·재학 상태)과 권한을 함께 새로 읽어 판정한다
+              return alert(vFate(await vCheck(async () => {
+                await loadCore(); if (coreErr) return '?';
+                const a = await accRows(vid); if (!a) return '?';
+                // 켜기 = 지금 다니는 이 반 학생 · 끄기 = 쉬는 학생까지 이 반 학생 모두
+                const ids = members.filter(x => x.class_id === cid && (st !== 'off' || students.some(s => s.id === x.student_id && s.active && !s.deleting_at))).map(x => x.student_id);
+                const ok = st === 'off' ? ids.length > 0 && ids.every(i => a.some(y => y.student_id === i && y.via_class === cid))
+                  : !a.some(y => y.via_class === cid || ids.includes(y.student_id));
+                return ok ? 'done' : 'same';
+              })));
+            }
+            if (r.error) { const em = r.error.message || String(r.error); alert(/class_renamed/.test(em) ? '«' + cn + '» 반의 이름이 그 사이 바뀌었어요(학생도 달라졌을 수 있어요). 저장하지 않았어요 — 새로 읽은 목록에서 반 이름을 확인한 뒤 다시 눌러 주세요.' : /class_gone/.test(em) ? '그 반이 그 사이 지워졌어요. 새로 읽은 목록으로 확인해 주세요.' : /video_gone/.test(em) ? '이 영상이 그 사이 지워졌어요. 새로 읽은 목록으로 확인해 주세요.' : '저장하지 못했어요: ' + em); }
+          });
+        };
+      });
+    });
+  }
+
+  // =============================== AI 연결 ===============================
+  async function sha256(s){ const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join(''); }
+  function newKey(){ const a = new Uint8Array(24); crypto.getRandomValues(a); return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  let kSeq = 0, kHtml = '';   // 가장 나중에 보낸 조회만 쓴다 · 그린 목록이 그대로면 다시 그리지 않는다(창을 고르며 누른 단추가 사라지지 않게)
+  async function loadKeys(){
+    const my = ++kSeq;
+    kVeil('wait');                                         // 보여 주던 새 주소는 아직 살아 있는 연결인지 확인될 때까지 가린다
+    // 활성 연결을 끊긴 기록과 따로 끝까지 읽는다. 만든 시각이 같아도 순서가 바뀌지 않게 id로 한 번 더 정렬한다
+    const read = revoked => fetchAll((a, b) => sb.from('mcp_keys').select('id,label,scope,created_at,last_used_at,revoked').eq('revoked', revoked).order('created_at', { ascending: false }).order('id').range(a, b));
+    let data, error;
+    try {
+      const [active, closed] = await Promise.all([read(false), read(true)]);
+      const ad = await sb.rpc('is_admin');
+      if (ad.error || !ad.data) throw new Error('관리자 로그인을 확인하지 못했어요. 다시 로그인해 주세요.');
+      const ids = new Set(active.map(k => k.id));
+      data = active.concat(closed.filter(k => !ids.has(k.id)));
+    } catch (e) { error = e; }
+    if (my !== kSeq) return;
+    if (error) { kVeil('fail'); kHtml = ''; $('kBody').innerHTML = '<tr><td colspan="6">' + errBox(error.message) + '</td></tr>'; return; }
+    // 보여 주고 있는 새 주소의 키가 끊겼거나 목록에서 사라졌으면(다른 창에서 끊음·끊기 응답만 끊김) 주소와 복사 단추도 지운다
+    if (kShown && !(data || []).some(k => k.id === kShown.id && !k.revoked)) kClear(true);
+    kVeil('ok');
+    const html = (data || []).length ? data.map(k => '<tr><td>' + esc(k.label) + '</td><td>' + (k.scope === 'all' ? '<span class="tag warn">전체 관리</span>' : '<span class="tag">질의응답 전용</span>') + '</td><td>' + esc(fmtDay(k.created_at)) + '</td><td>' + (k.last_used_at ? esc(fmt(k.last_used_at)) : '<span class="muted">아직 안 씀</span>') + '</td>'
+      + '<td>' + (k.revoked ? '<span class="tag">끊김</span>' : '<span class="tag ok">연결됨</span>') + '</td><td>' + (k.revoked ? '' : '<button class="btn small danger" data-kr="' + esc(k.id) + '">끊기</button>') + '</td></tr>').join('')
+      : '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:24px">만든 연결 주소가 없어요.</td></tr>';
+    if (html === kHtml) return;
+    kHtml = html; $('kBody').innerHTML = html;
+    $('kBody').querySelectorAll('[data-kr]').forEach(b => b.onclick = async () => {
+      if (!confirm('이 연결을 끊을까요? 그 AI 앱은 더 이상 쓸 수 없어요.')) return;
+      const r = await sb.from('mcp_keys').update({ revoked: true }).eq('id', +b.dataset.kr).select('id');
+      if (r.error || !r.data.length) alert('끊지 못했어요' + (r.error ? ': ' + r.error.message : '') + ' — 다시 해 주세요.');
+      else if (kShown && kShown.id === +b.dataset.kr) kClear(true);   // 방금 만든 연결을 끊었으면 주소·복사 단추를 바로 지운다
+      loadKeys();
+    });
+  }
+  // 화면에 보여 주고 있는 새 연결 주소: { id: 키의 기본키, url: 주소 원문 } — 탭을 떠나거나 그 키를 끊으면 지운다
+  let kShown = null;
+  function kClear(cut){ kShown = null; $('kNew').innerHTML = cut ? '<p class="sub" style="margin-top:14px">방금 만든 연결이 끊겼거나 목록에 없어서 주소를 지웠어요. 끊긴 연결이면 이미 복사해 둔 주소도 더는 쓸 수 없어요 — 필요하면 새로 만들어 주세요.</p>' : ''; }
+  // 새 주소 가리기: wait = 연결 목록을 확인하는 중 · fail = 확인하지 못함(«다시 확인»만 보임) · ok = 살아 있는 연결로 확인됨(주소·복사 단추를 보여 준다)
+  function kVeil(st){
+    if (!kShown || !$('kUrl')) return;
+    $('kUrl').textContent = st === 'ok' ? kShown.url : st === 'wait' ? '(이 연결이 아직 살아 있는지 확인하는 중이에요…)' : '(연결 목록을 읽지 못해 주소를 가려 두었어요 — 다른 창에서 이미 끊은 연결일 수 있어요. 인터넷 연결을 확인하고 «다시 확인»을 눌러 주세요)';
+    $('kCopy').style.display = st === 'ok' ? '' : 'none'; $('kRe').style.display = st === 'fail' ? '' : 'none';
+  }
+  let kBusy = false;
+  $('kAdd').onclick = async () => {
+    if (kBusy) return; kBusy = true; $('kAdd').disabled = true;
+    const gen = kGen;                                      // 만드는 사이 탭을 떠났다 돌아와도 이 번호가 바뀌어 원문을 보여 주지 않는다
+    try {
+    const key = newKey(), scope = $('kScope').value === 'all' ? 'all' : 'qna';
+    const label = $('kLabel').value.trim() || (scope === 'all' ? 'AI 앱(전체 관리)' : 'AI 앱(질의응답)');
+    const r = await sb.from('mcp_keys').insert({ key_hash: await sha256(key), label, scope }).select('id').single();
+    if (r.error) return alert(r.error.message);
+    // 만드는 사이 다른 탭으로 옮겼으면 주소를 보여 주지 않고 그 키를 바로 끊는다(화면에 원문이 남지 않게)
+    if (gen !== kGen || (location.hash || '#students') !== '#ai') {
+      const x = await sb.from('mcp_keys').update({ revoked: true }).eq('id', r.data.id).select('id');
+      if (x.error || !x.data.length) alert('만들다 만 연결 키를 끊지 못했어요. «AI 연결» 탭의 목록에서 «아직 안 씀»인 키를 «끊기» 해 주세요.');
+      loadKeys(); return;
+    }
+    const url = C.SUPABASE_URL.replace(/\/$/, '') + '/functions/v1/kit?key=' + key;
+    $('kNew').innerHTML = '<p style="margin:14px 0 6px;font-weight:700">새 연결 주소 · ' + (scope === 'all' ? '전체 관리' : '질의응답 전용') + ' (이 탭을 떠나면 다시 볼 수 없어요)</p><div class="keyurl" id="kUrl"></div><button class="btn small" id="kCopy" style="margin-top:8px">복사</button><button class="btn small" id="kRe" style="margin-top:8px;display:none">다시 확인</button>';
+    kShown = { id: r.data.id, url };
+    $('kUrl').textContent = url;
+    $('kCopy').onclick = () => { if (kShown) copyText(kShown.url, $('kCopy'), '복사됨', '복사'); };
+    $('kRe').onclick = () => loadKeys();
+    $('kLabel').value = ''; loadKeys();
+    } finally { kBusy = false; $('kAdd').disabled = false; }
+  };
+
+  await loadCore();
+  show();
+  countOpen();
+})();
+</script>
+</body>
+</html>
