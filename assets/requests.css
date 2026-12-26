@@ -1,0 +1,34 @@
+.vrBack{display:inline-block;color:var(--brand);font-size:14px;text-decoration:none;margin-bottom:18px}
+#vrForm{margin:24px 0 36px}
+.vrFields{display:grid;grid-template-columns:minmax(155px,1fr) minmax(0,2fr);gap:16px}
+.vrFields label.f{margin-top:0}
+.vrFields input{min-width:0;min-height:48px}
+.vrFields>div{min-width:0}
+.vrRow{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.vrRow h2{font-size:20px;letter-spacing:-.03em}
+.vrRow .msg{flex:1;margin:0;min-width:120px}
+#vrBoard .vrRow select{width:auto}
+#vrBoard .vrFilters{margin:0 0 14px}
+#vrBoard .vrItem{margin:12px 0;overflow-wrap:anywhere}
+.vrItem h3{font-size:18px;margin:10px 0 4px}
+.vrItem time,.vrHelp,.vrIdentity{color:var(--muted);font-size:14px}
+.vrIdentity{margin-top:8px}
+.vrItem .vrNote,.vrReply{white-space:pre-wrap;font-size:15px;margin-top:10px}
+.vrReply{padding:14px 16px;border-radius:12px;background:var(--brand-soft)}
+.vrReply b{display:block;color:var(--brand);font-size:14px;margin-bottom:5px}
+#vrForm textarea.in,#vrBoard textarea.in{min-height:76px;display:block}
+#vrForm .vrRow,.vrItem .vrRow:last-child{margin-top:14px}
+.vrItem .vrDate{font-size:14px;color:var(--brand);font-weight:600}
+.vrHelp{margin-bottom:16px;line-height:1.7}
+#vrBoard .vrPages{margin-top:18px;justify-content:center}
+#vrBoard .vrPages:empty{display:none}
+@media(max-width:620px){
+ .vrFields{grid-template-columns:minmax(0,1fr)}
+ #vrForm,#vrBoard .vrItem{padding:16px}
+ #vrForm button{width:100%}
+ #vrResult:empty{display:none}
+ .vrRow h2{font-size:18px}
+ .vrRow{gap:8px}
+ #vrBoard .vrFilters .btn,#vrBoard .vrFilters select{padding:7px 10px}
+ .revolver #side{flex-wrap:wrap;column-gap:10px;justify-content:flex-start}
+}

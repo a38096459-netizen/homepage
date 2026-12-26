@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ko" class="revolver">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090909">
+<title>영상 신청</title>
+<link rel="stylesheet" href="assets/style.css?v=dark1215">
+<link rel="stylesheet" href="assets/requests.css?v=1">
+</head>
+<body>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/common.js?v=dark1215"></script>
+<script src="assets/requests.js?v=1"></script>
+<main id="vrStudent" class="wrap narrow" hidden>
+  <a class="vrBack" href="home.html">← 내 화면</a>
+  <h1 class="page">영상 신청</h1>
+  <p class="sub">신청 내용은 본인과 선생님만 볼 수 있어요.</p>
+  <form class="card" id="vrForm">
+    <div class="vrFields">
+      <div><label for="vrDate" class="f">수업 날짜</label><input type="date" min="2000-01-01" max="2099-12-31" required class="in" id="vrDate"></div>
+      <div><label for="vrLesson" class="f">수업명 또는 단원</label><input id="vrLesson" class="in" placeholder="예) 토요일 수능 정규반 · 미분법" maxlength="100" required></div>
+    </div>
+    <label class="f" for="vrNote">선생님께 남길 말 (선택)</label>
+    <textarea id="vrNote" class="in" maxlength="500" rows="2" placeholder="예) 수업 후반부의 문제 풀이를 다시 보고 싶어요."></textarea>
+    <div class="vrRow"><span class="msg" role="status" id="vrResult"></span><button class="btn primary">영상 신청하기</button></div>
+  </form>
+  <section id="vrBoard" aria-label="내 신청 내역"></section>
+</main>
+<script>
+(async()=>{
+  KIT.loginBar();
+  const ctx=await KIT.requireLogin('any',()=>location.reload());
+  if(KIT.authGone())return;
+  if(ctx.isAdmin){location.replace('admin.html#requests');return}
+  KIT.setTitle('영상 신청');
+  KIT.$('hOut').onclick=KIT.logout;
+  KIT.$('vrStudent').hidden=false;
+  VideoBoard.open();
+})();
+</script>
+</body>
+</html>

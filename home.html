@@ -24,6 +24,29 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 dialog h2{font-size:20px;margin-bottom:6px}
 .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 @media(max-width:560px){.menu{grid-template-columns:1fr}.mcard{min-height:0}}
+.revolver .top:has(.vrChat){justify-content:space-between;flex-wrap:nowrap;position:sticky}
+.revolver .top nav:has(.vrChat){width:auto;flex-wrap:nowrap;gap:6px}
+.vrChat{display:grid;place-items:center;border-radius:12px;width:42px;height:42px;flex:none}
+.vrChat img{display:block;width:27px;height:27px}
+.vrChat:focus-visible{outline:2px solid var(--brand)}
+.revolver .hello-in,.revolver .wrap.narrow{max-width:1040px}
+.menu{grid-template-columns:repeat(3,minmax(0,1fr))}
+.mcard .ds{word-break:keep-all;line-height:1.65}
+.mcard .badge:empty{display:none}
+@media(max-width:740px){
+ .menu{grid-template-columns:1fr}
+ .mcard{display:grid;grid-template-columns:46px minmax(0,1fr);gap:4px 16px;padding:19px;min-height:0}
+ .mcard .ic{grid-row:1/4}
+ .mcard .tt,.mcard .ds,.mcard .badge{grid-column:2}
+ .mcard .tt{font-size:19px}
+ .mcard .ds{font-size:14px}
+ .revolver .top .logo{font-size:clamp(16px,5.1vw,22px)}
+ .revolver .top .logo svg{width:22px}
+ .revolver .top #hOut{white-space:nowrap;padding-inline:8px}
+ .vrChat{width:36px}
+ .vrChat img{width:24px;height:24px}
+}
+@media(max-width:360px){.revolver .top .logo svg{display:none}.revolver .top{padding-inline:10px}}
 </style>
 </head>
 <body>
@@ -47,6 +70,11 @@ dialog h2{font-size:20px;margin-bottom:6px}
       <span class="ds" id="mkDs">빠진 수업을 영상으로 봐요.</span>
       <span class="badge" id="mkBadge"></span>
     </a>
+    <a class="mcard" href="requests.html">
+      <span class="ic"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-11 3 4 2.5-4 2.5z"/></svg></span>
+      <span class="tt">영상 신청</span>
+      <span class="ds">필요한 수업 영상을 신청하세요.</span>
+    </a>
   </div>
   <div class="acct">
     <button class="btn small" id="pwBtn">비밀번호 바꾸기</button>
@@ -69,6 +97,7 @@ dialog h2{font-size:20px;margin-bottom:6px}
   const { C, sb, $, esc, header, setTitle, requireLogin, logout, openDlg, closeDlg } = KIT;
   if (KIT.loginUnavailable()) return;
   KIT.loginBar();
+  $('hOut').insertAdjacentHTML('beforebegin', "<a class=\"vrChat\" title=\"카카오톡 1:1 상담\" href=\"https://pf.kakao.com/_xcZxlkX/chat\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"to. Team Revolver 카카오톡 1:1 상담 (새 창)\"><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEQAAABFCAMAAADEkbAlAAACHFBMVEUAAAD//wD65AD74wD74QD64QD74QD64QD85AD64gD/7QD74QD/6AD64QD/5wD33QHQtQehhg9+YRRuUhZfQhlQMhtAIx5BJB5/YhTs0wOkiA5DJR08Hh5EJh3XvgaGahNCJR5CJB2HaxPfxgVvUhZwUxbgxwX43wGliQ6lig754AHgxwRkRxhlSBjiyATcwgVRMxvdxAVMLxxNMBzZwAZJKxxKLBxmShiegg/YvwY/Ih7awAWEZxPw1gJMLhx5XRV6XhWIbBNsUBdbPhpiRRmFaBNXORpgQxlFJx3x2AKtkg3UugZjRhh0WBby2QL33gFIKx2KbhLMsgj64QHnzgSwlQxrTheOchHSuAfTuQfkywT12wG+owrOswdSNBtaPRqbgBDbwQWxlgxFKB2RdhGPcxFVOBu7oAo/IR7VuwapjQ2YfBB4WxW8oQrr0gNdPxlpTBf23AHBpwrexQXXvQajhw49Hx7nzQPmzQQ+IB5iRRirjw2miw60mQuvlAxxVBaQdBFhRBm3nAvBpgn02wJ9YBS5nwuymAzNswjEqQnlzASYfRB8XxTHrQjv1QJ3WhWegw/LsAhoSxfhxwReQBlyVhZOMRx2WRVcPxpTNht1WRaAZBRnSxh7XxS0mgy9ogpLLRzpzwOVeRCojA2ZfhC2mwtWOBrz2gKafxCojQ6RdRFfQRnWvAbKrwicgA9ZOxrRtgfdwwWOcxJrTxeZD0SAAAAAD3RSTlMAATiHxd/4/0zUDrMh1iDpfNnaAAAC7UlEQVR4AaTBhQFCUQwDwDytUfbfFnfn5w4npbY+pvxsjt5qwR01WcAUVx6yUDhOVimL5RoHnkJIx14IJbCjQlKgmJCsoAqtogmtoQutYwhtYAptQt7akloPTJYzARSGy6c49pyxbdu2bdu2+ZlrGz9xkwzvrc5NT+0TlN843dY2tnb2Do5Ozo4O9i62NtbQpRdxdbN3pwkPezfXB0U8vbwp4OPrKR3x86eugECpSFCwDy1wDwk1joSF00BEpFEkypGGomMsRzxjKSEu3lIkJoFSEv30I0ERlJQUpBtJpjRbvUhKKqU5pelE0vkAvuJIhjsVmVnZmnDSOyeXqrx8qnwKCqkoiqaquEQYKaWqDNfKWQpUkPSprKqmoga16r6unpoGYaSRqqbmlla0tbS0J8RWVaKDZCfQRUU3esj0OvRS4y+K1PXxWj8CqRiAbX3doGnELhRDw9QkiCL1NIuMoGgUYyaR8SpMaA3VpCASbxaZUvbTiLofKZnB7G2Dc4LIvFlkAbZcXEL+vYhixJs30gSRZdPIyhJWyTWs349sWGOTN+oFkZlFk8gWMDk5WYKlxbuIH7eBAl5xrhJEsGMS2cU1f5NHvIf9ImpWIYoM3EX82LePg2LFIY6USNnx8Um4Fkk8xZw3VWfCSC2vneOCXbj0oeIXNDtfQvVrDX4j+bs1Vqn6QxjBn7wy/Nff5D/l1Lj8y//sFP87+zz6j4rHT6iyhzjylA/wTCdS95jS/oFOBJ7elPT8hW5E/oImoB/BS0p5BUsRvKaxxU1YjmDNiQac38AogrK3tOhxFIwjePfeh7o8PoRKTnKiqCNzrB6QjJxQaPWoDZCOfKS5laKm9kmopCOfbg79+dTzy0T7cdRkKMT0Iy+oSf1aBRniyC5VUyPAT0QKSK68nIE00bS8k/z2HfJ+jA1LB2GjjMymFtI6CCyYhmyeSGJXhSqdJqp036jSkaROl5byzjXVuvmUDzhQPvRBtUEYCoeDqAgAJV5JeYzxaW4AAAAASUVORK5CYII=\" alt=\"\" width=\"22\" height=\"22\"></a>");
   const menuMark = KIT.logoutMark();
   let checkMenu = () => {};
   const ctx = await requireLogin('any', () => checkMenu());
