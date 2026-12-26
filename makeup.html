@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#090909">
-<title>보강 영상</title>
+<title>수업 영상 보기</title>
 <link rel="stylesheet" href="assets/style.css?v=to-ryoomath-1">
 <style>
 /* 유튜브 «일부 공개» 영상을 지정 학생에게만. 이름 표시는 플레이어 아래 띠에. 플레이어는 작은 휴대폰에서도 높이 200px 이상(유튜브 최소 크기).
@@ -59,7 +59,7 @@ body{-webkit-user-select:none;user-select:none}
 <script src="assets/common.js?v=to-ryoomath-1"></script>
 
 <div class="wrap">
-  <h1 class="page">보강 영상</h1>
+  <h1 class="page">수업 영상 보기</h1>
   <p class="sub" id="pageSub">선생님이 열어 준 영상만 보여요. 끝까지 보면 «다 봤어요»로 바뀌어요.</p>
 
   <div class="perr" id="qWarn" role="alert"></div>
@@ -114,7 +114,7 @@ body{-webkit-user-select:none;user-select:none}
   const sid0 = KIT.sidOf(ctx.session.access_token);
   $('hOut').insertAdjacentHTML('beforebegin', ctx.isAdmin ? '<a class="btn small" href="admin.html#videos">관리 화면</a>' : '<a class="btn small" href="home.html">← 내 화면</a>');
   $('hOut').onclick = logout;
-  setTitle('보강 영상');
+  setTitle('수업 영상 보기');
   if (ctx.isAdmin) $('pageSub').textContent = '관리자 미리보기: 모든 영상이 보이고 시청 기록은 남지 않아요.';
   const uid = ctx.isAdmin ? 'admin' : ctx.me.id;
   // 덮개 방식 스위치(선생님 선택 — 유튜브 메뉴·제목·주소 링크를 가림). 유튜브 기본 조작 단추로 되돌리려면 false 로.
@@ -184,7 +184,7 @@ body{-webkit-user-select:none;user-select:none}
       return;
     }
     videos = data || [];
-    if (!videos.length) { $('list').innerHTML = '<div class="empty">지금 볼 수 있는 보강 영상이 없어요.</div>'; return; }
+    if (!videos.length) { $('list').innerHTML = '<div class="empty">지금 볼 수 있는 수업 영상이 없어요.</div>'; return; }
     $('list').innerHTML = videos.map(v => '<button type="button" class="vcard' + (cur === v.id ? ' on' : '') + '" data-id="' + v.id + '">'
       + '<span class="t">' + esc(v.title) + '</span>' + (v.note ? '<span class="n">' + esc(v.note) + '</span>' : '')
       + '<span class="m"><span>' + (v.open_until ? esc(untilTxt(v.open_until)) : esc(fmtDay(v.created_at)) + ' 올림') + '</span>' + watchTag(v) + '</span>'

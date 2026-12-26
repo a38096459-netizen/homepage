@@ -76,7 +76,7 @@ window.VideoBoard = (() => {
       ident+'<h3>'+esc(item.lesson)+'</h3><div class="vrDate">'+esc(item.lesson_date)+' 수업</div>'+
       (item.note?'<p class="vrNote">'+esc(item.note)+'</p>':'')+
       (item.reply?'<div class="vrReply"><b>선생님 답변</b>'+esc(item.reply)+'</div>':'');
-    if (!admin && done) row.insertAdjacentHTML('beforeend','<div class="vrRow"><a class="btn small" href="makeup.html">보강 영상 보기 →</a></div>');
+    if (!admin && done) row.insertAdjacentHTML('beforeend','<div class="vrRow"><a class="btn small" href="makeup.html">수업 영상 보기 →</a></div>');
     if (!admin && (!wait || item.reply)) return row;
     const actions = document.createElement('div');
     actions.className = 'vrRow';

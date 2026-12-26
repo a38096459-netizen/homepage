@@ -76,8 +76,8 @@ dialog h2{font-size:20px;margin-bottom:6px}
     </a>
     <a class="mcard" href="makeup.html">
       <span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--brand)"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg></span>
-      <span class="tt">보강 영상</span>
-      <span class="ds" id="mkDs">빠진 수업을 영상으로 봐요.</span>
+      <span class="tt">수업 영상 보기</span>
+      <span class="ds" id="mkDs">선생님이 열어 준 수업 영상을 확인하세요.</span>
       <span class="badge" id="mkBadge"></span>
     </a>
     <a class="mcard" href="requests.html">
@@ -142,7 +142,7 @@ dialog h2{font-size:20px;margin-bottom:6px}
   show('mkBadge', KIT.myVideos().then(data => ({ data })), vids => {
     const n = (vids.data || []).length, fresh = (vids.data || []).filter(v => !Number(v.watched_pct) && !v.last_viewed_at && !(Number(v.view_count) > 0)).length;
     if (n) $('mkBadge').innerHTML = '<span class="tag brand">볼 수 있는 영상 ' + n + '</span>' + (fresh ? ' <span class="tag warn">새 영상 ' + fresh + '</span>' : '');
-    else $('mkDs').textContent = '지금 볼 수 있는 보강 영상이 없어요.';
+    else $('mkDs').textContent = '지금 볼 수 있는 수업 영상이 없어요.';
   });
   }
 
