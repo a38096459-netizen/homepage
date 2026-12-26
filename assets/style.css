@@ -226,3 +226,29 @@ html.revolver{color-scheme:dark;background:#090909}
  .revolver .top nav:has(a){width:100%}
 }
 @media(max-width:360px){.revolver .top nav .btn{font-size:11.5px}.revolver .wrap:not(.narrow){padding-inline:12px}}
+
+/* 학생 전용 카카오톡 문의 */
+.student-contact{
+ position:fixed;z-index:15;right:max(24px,env(safe-area-inset-right));top:calc(50% - 46px);
+ width:82px;min-height:92px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+ background:linear-gradient(150deg,#26221c,#171614 75%);border:1px solid #69563b;border-radius:23px;
+ color:#f5dfbc;font-size:14px;font-weight:700;line-height:1.3;letter-spacing:-.02em;text-decoration:none;
+ box-shadow:0 9px 24px #0007,inset 0 1px #fff1;transition:border-color .2s,box-shadow .2s;
+}
+.student-contact img{display:block;width:36px;height:36px}
+.student-contact:hover,.student-contact:focus-visible{border-color:var(--brand);box-shadow:0 8px 28px #0008,0 0 18px #edc58220;animation-play-state:paused}
+.student-contact:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){
+ .student-contact{animation:contact-float 4s ease-in-out infinite}
+ @keyframes contact-float{50%{transform:translateY(-5px)}}
+}
+@media(max-width:1340px),(max-height:420px){
+ .student-contact{
+  top:auto;bottom:calc(18px + env(safe-area-inset-bottom));right:calc(16px + env(safe-area-inset-right));
+  flex-direction:row;min-height:50px;width:auto;border-radius:28px;padding:8px 17px 8px 11px;
+ }
+ .student-contact img{width:29px;height:29px}
+ .revolver body:has(.student-contact) .wrap{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+ html:has(.student-contact){scroll-padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+ body:has(.player.show,textarea:focus,input:focus,select:focus) .student-contact{display:none}
+}
