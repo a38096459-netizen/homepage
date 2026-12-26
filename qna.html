@@ -25,7 +25,18 @@
 .wrow{display:flex;align-items:center;justify-content:space-between;margin-top:10px;gap:8px}
 .count{font-size:13px;color:var(--muted)}
 .write .btn.primary{width:100%;margin-top:12px;padding:12px}
-.del{margin-left:auto;background:none;border:none;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:13px}
+.q-actions{margin-left:auto;display:inline-flex;align-items:center;gap:12px}
+.q-actions button{background:none;border:0;color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:13px;padding:5px 1px}
+.q-actions [data-edit]{color:var(--brand);font-weight:700}
+.q-actions button:hover{color:var(--ink)}
+#editDialog{width:min(510px,92vw);max-height:90dvh;overflow:auto;border-radius:18px;padding:22px}
+#editDialog h2{font-size:21px;letter-spacing:-.03em}
+#editDialog p{font-size:14px;color:var(--muted);margin:6px 0 14px}
+#editBody{display:block;min-height:106px;height:clamp(116px,28dvh,245px);line-height:1.65}
+#editDialog .wrow{align-items:baseline}
+#editDialog .msg{margin:0;flex:1}
+#editDialog .edit-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+@media(max-width:540px){#editDialog{padding:17px}.q-actions{flex-basis:100%;margin-left:0;gap:16px}.q-actions button{min-height:32px}}
 @media(max-width:820px){.layout{grid-template-columns:minmax(0,1fr)}.write{position:static}}
 .ans .more-solution{margin-top:12px;border-top:1px solid var(--brand-line);padding-top:8px}
 .ans .more-solution summary{display:flex;align-items:center;width:fit-content;max-width:100%;min-height:44px;gap:8px;padding:7px 12px;border:1px solid var(--brand-line);border-radius:10px;list-style:none;background:var(--card,#fff);color:var(--brand);cursor:pointer;font-size:14px;font-weight:700}
@@ -65,6 +76,16 @@
     <div id="list"><div class="empty">불러오는 중…</div></div>
   </div>
 </div>
+<dialog id="editDialog" aria-labelledby="editHeading" aria-describedby="editHelp">
+  <h2 id="editHeading">질문 수정</h2>
+  <p id="editHelp">본문만 수정할 수 있어요. 첨부한 사진은 그대로 남아요.</p>
+  <textarea id="editBody" class="in" maxlength="6000" aria-label="질문 내용" autocomplete="off"></textarea>
+  <div class="wrow"><span class="msg" role="status" id="editMsg"></span><span class="count" id="editCount"></span></div>
+  <div class="edit-actions">
+    <button type="button" class="btn" id="editCancel">취소</button>
+    <button type="button" class="btn primary" id="editSave" disabled>수정 저장</button>
+  </div>
+</dialog>
 <div class="zoom" id="zoom"><img id="zoomImg" alt=""></div>
 
 <script>
@@ -516,7 +537,7 @@
     list.innerHTML = all.map(q => {
       const st = q.status === 'answered' ? '<span class="tag ok">답변 완료</span>' : q.status === 'declined' ? '<span class="tag">답변 안 함</span>' : '<span class="tag warn">답변 대기</span>';
       const mine = q.mine ? '<span class="tag brand">내 질문</span>' : '';
-      const del = (q.mine && q.status === 'open') ? '<button class="del" data-del="' + q.id + '">지우기</button>' : '';
+      const del = (q.mine && q.status === 'open') ? '<span class="q-actions"><button type="button" data-edit="' + q.id + '">수정하기</button><button type="button" class="del" data-del="' + q.id + '">지우기</button></span>' : '';
       const imgs = (q.image_paths || []).map(p => '<span data-p="' + esc(p) + '">사진을 불러오고 있어요.</span>').join('');
       return '<div class="q"><div class="q-head">' + st + mine + '<span>' + esc(fmt(q.created_at)) + '</span>' + del + '</div>'
         + '<div class="q-body">' + esc(q.body) + '</div>' + (imgs ? '<div class="q-imgs">' + imgs + '</div>' : '')
@@ -546,11 +567,117 @@
       }
     }
     list.querySelectorAll('[data-del]').forEach(b => { b.disabled = deleting.has(+b.dataset.del); b.onclick = () => delQ(b); });
+    list.querySelectorAll('[data-edit]').forEach(button => {
+      button.onclick = () => { if (current()) editQ(all.find(q => String(q.id) === button.dataset.edit), button); };
+    });
     renderMath(list);
     const photos = Array.from(list.querySelectorAll('.q-imgs [data-p]'));
     for (let i = 0; i < photos.length; i += 500) loadPhotos(photos.slice(i, i + 500));
   }
   $('zoom').onclick = () => $('zoom').classList.remove('on');
+
+  // 새 글 작성 칸과 분리한다. 편집을 시작할 때 확인한 판에서만 저장한다.
+  const editDialog = $('editDialog'), editBody = $('editBody'), editSave = $('editSave');
+  let editing = null;
+  function editMessage(text, error = false){
+    $('editMsg').textContent = text;
+    $('editMsg').className = error ? 'msg err' : 'msg';
+  }
+  function updateEdit(){
+    const body = editBody.value.trim(), length = [...body].length;
+    $('editCount').textContent = length + ' / 3000';
+    const valid = length >= 2 && length <= 3000;
+    editSave.disabled = !editing || editing.rev == null || editing.saving || !valid || body === editing.original;
+    if (editing && editing.rev != null && !editing.saving) editMessage(valid ? '' : '질문은 2~3,000자로 적어 주세요.', !valid);
+  }
+  function closeEditor(){
+    const e = editing;
+    if (!e || e.saving) return;
+    if (editBody.value !== e.original && !confirm('수정한 내용을 저장하지 않고 닫을까요?')) return;
+    editing = null;
+    editBody.value = '';
+    KIT.closeDlg(editDialog);
+    if (e.refresh && stillMe() && cur === e.cls) loadList();
+  }
+  editDialog.oncancel = event => { event.preventDefault(); closeEditor(); };
+  $('editCancel').onclick = closeEditor;
+  editBody.oninput = updateEdit;
+  window.addEventListener('pagehide', () => { editBody.value = ''; editing = null; });
+  async function editRPC(e, body){
+    const pc = await pin();
+    if (!pc || editing !== e || cur !== e.cls || !stillMe()) throw Error('session');
+    const r = await pc.rpc('qna_edit', {p_id:e.id,p_class:e.cls,p_original:e.original,p_rev:e.rev,p_body:body});
+    if (r.error || !Number.isInteger(r.data)) throw Error('edit');
+    return r.data;
+  }
+  function editBlocked(e, text){
+    e.rev = null;
+    e.refresh = true;
+    editBody.readOnly = true;
+    $('editCancel').textContent = '닫기';
+    editSave.disabled = true;
+    editMessage(text, true);
+  }
+  async function editQ(q, button){
+    if (!q?.mine || q.status !== 'open' || !stillMe() || deleting.has(+q.id) || editing) return;
+    const e = editing = {id:q.id,cls:cur,original:q.body,rev:null,saving:false,button};
+    editBody.value = q.body;
+    editBody.readOnly = true;
+    $('editCancel').textContent = '취소';
+    editMessage('수정할 수 있는지 확인 중…');
+    updateEdit();
+    KIT.openDlg(editDialog);
+    try {
+      const rev = await editRPC(e,null);
+      if (editing !== e) return;
+      if (!stillMe() || cur !== e.cls || rev < 0) return editBlocked(e, '질문이나 답변 상태가 바뀌었어요. 닫고 목록을 확인해 주세요.');
+      e.rev = rev;
+      editBody.readOnly = false;
+      updateEdit();
+      editBody.focus();
+      editBody.setSelectionRange(editBody.value.length, editBody.value.length);
+    } catch {
+      if (editing === e) editBlocked(e,'수정할 수 있는지 확인하지 못했어요. 닫고 다시 시도해 주세요.');
+    }
+  }
+  editSave.onclick = async () => {
+    const e = editing;
+    if (!e || e.saving || editSave.disabled) return;
+    if (!stillMe() || cur !== e.cls) return editBlocked(e,'로그인이 바뀌었어요. 수정한 글을 복사하고 다시 로그인해 주세요.');
+    const body = editBody.value.trim();
+    e.saving = true;
+    editBody.readOnly = editSave.disabled = $('editCancel').disabled = true;
+    editMessage('저장 중…');
+    let rev;
+    try { rev = await editRPC(e,body); }
+    catch {
+      if (editing === e) editBlocked(e,'저장 결과를 확인하지 못했어요. 글을 복사해 두고 닫은 뒤 목록을 확인해 주세요.');
+      return;
+    } finally {
+      e.saving = false;
+      if ($('editCancel')) $('editCancel').disabled = false;
+    }
+    if (editing !== e) return;
+    if (rev < 0 || !stillMe() || e.cls !== cur) return editBlocked(e,'질문이나 답변 상태가 바뀌어 저장하지 않았어요. 글을 복사해 두고 닫은 뒤 확인해 주세요.');
+    editing = null;
+    editBody.value = '';
+    KIT.closeDlg(editDialog);
+    const row = shown.find(item => item.id === e.id);
+    if (!row || !e.button.isConnected || row.body !== e.original) { loadList(); return; }
+    row.body = body;
+    const card = e.button.closest('.q'), content = card.querySelector('.q-body');
+    content.textContent = body;
+    renderMath(content);
+    let notice = card.querySelector('.edit-saved');
+    if (!notice) {
+      notice = document.createElement('div');
+      notice.className = 'msg ok edit-saved';
+      notice.setAttribute('role','status');
+      card.appendChild(notice);
+    }
+    notice.textContent = '질문을 수정했어요.';
+    setTimeout(() => notice.remove(),3500);
+  };
 
   async function delQ(b){
     const id = +b.dataset.del;
